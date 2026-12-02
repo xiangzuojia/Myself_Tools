@@ -190,6 +190,7 @@
           <input id="featList" type="text" value="20,15,10,0,-6,-10,-15" style="flex:1;min-width:160px"
                  placeholder="用逗号分隔，如 20,15,10,0,-6,-10"></div>
         <p class="hint">留空＝自动。<b>左 Y 间隔</b>在对数轴下表示每格跨越的 decade 数（1＝每 10 倍一格，0.5＝半格）。<br>
+          默认左右两侧都是 <b>8 等分</b>：右 Y（线性）会按左侧的格数等分，改最大值时自动换算出间隔，所以左右刻度始终落在同一条横线上。<br>
           特征电压点可自由增删（逗号/空格分隔），它同时决定参数表里的 Ion / Ioff 行；勾选「优先显示」后 X 轴刻度改用这些点。</p>
       </div>
 
@@ -541,6 +542,11 @@ function stepDecimals(s){
   if(s>=0.01) return 2;
   return 3;
 }
+/* 输入框留空时，把自动算出的值显示为占位提示 */
+function phSet(id,txt){
+  var el=document.getElementById(id);
+  if(el&&!(el.value||'').trim()) el.placeholder=txt;
+}
 function layoutLegend(g,entries,maxW,fs){
   var gap=Math.round(fs*1.5), sampleW=Math.round(fs*2.1), rows=[], cur=[], curW=0;
   entries.forEach(function(e){
@@ -697,31 +703,58 @@ function renderPlot(g,W,H,mode,forExport){
   if(xmax<=xmin) xmax=xmin+1;
   var xstep=parseNum($('xstep').value); if(!(xstep>0)) xstep=niceStep(xmax-xmin,7);
 
+  /* ================= Y 轴范围与刻度 =================
+     双 Y 轴共用同一组水平网格线：先定「格数 nGrid」，左右两侧都按这个
+     格数等分。左侧对数刻度取整 decade，右侧线性刻度取 (max-min)/nGrid，
+     于是第 k 个右刻度与第 k 个左刻度必然落在同一条横线上。 */
+  var dMinY=Math.min.apply(null,allY), dMaxY=Math.max.apply(null,allY);
   var ymin=parseNum($('ymin').value), ymax=parseNum($('ymax').value), ystep=parseNum($('ystep').value);
-  if(ymin===null||!(ymin>0)) ymin=Math.pow(10,Math.floor(Math.log10(Math.min.apply(null,allY))));
-  if(ymax===null||!(ymax>ymin)) ymax=Math.pow(10,Math.ceil(Math.log10(Math.max.apply(null,allY))));
-  if(!(ystep>0)) ystep=1;
-
   var rmin=parseNum($('rmin').value), rmax=parseNum($('rmax').value), rstep=parseNum($('rstep').value);
-  if(rmin===null) rmin=0;
-  if(rmax===null||rmax<=rmin) rmax=Math.max.apply(null,allY)*1.05;
-  if(!(rstep>0)) rstep=niceStep(rmax-rmin,6);
+  var SPLITS=8;                                   /* 默认等分数：8 格 */
+  var nGrid=SPLITS, st=(ystep>0?ystep:1), loE=0;
 
-  /* ----- ticks ----- */
-  var logTicks=[];
-  (function(){
-    var loE=Math.log10(ymin), hiE=Math.log10(ymax), st=ystep;
-    var k0=Math.ceil(loE/st-1e-9);
-    for(var k=0;k<240;k++){ var e=(k0+k)*st; if(e>hiE+1e-9) break;
-      logTicks.push(Math.pow(10,Math.round(e*1e9)/1e9)); }
-    if(!logTicks.length) logTicks=[ymin,ymax];
-  })();
-  var linTicks=[];
-  (function(){
-    var k0=Math.ceil(rmin/rstep-1e-9);
-    for(var k=0;k<240;k++){ var v=(k0+k)*rstep; if(v>rmax+1e-12*Math.abs(rmax)) break; linTicks.push(v); }
-    if(!linTicks.length) linTicks=[rmin,rmax];
-  })();
+  /* 1) 对数轴：整 decade 起止，自动时补足到 8 格 */
+  if(ymin===null||!(ymin>0)) ymin=Math.pow(10,Math.floor(Math.log10(dMinY)));
+  if(ymax===null||!(ymax>ymin)) ymax=Math.pow(10,Math.ceil(Math.log10(dMaxY)));
+  loE=Math.log10(ymin);
+  if(leftIsLog){
+    var hiE=Math.log10(ymax);
+    var autoMax=($('ymax').value||'').trim()==='';
+    var need=Math.ceil((hiE-loE)/st-1e-9);
+    /* 最大值与间隔都留空时补到至少 8 格（默认八等分），但最多只多补 2 个 decade，
+       避免数据跨度很小时上方留出大片空白；其余情况只向上补到整格 */
+    nGrid=(autoMax&&!(ystep>0))
+      ? Math.min(Math.max(SPLITS,need),need+2)
+      : Math.max(2,need);
+    hiE=loE+nGrid*st;
+    ymin=Math.pow(10,Math.round(loE*1e9)/1e9);
+    ymax=Math.pow(10,Math.round(hiE*1e9)/1e9);
+  }
+
+  /* 2) 线性轴：格数与网格一致，步长优先取 1/2/5×10ⁿ 这类整数 */
+  var lmin=(rmin===null||!isFinite(rmin))?0:rmin;
+  if(!(lmin<dMaxY)) lmin=0;
+  if(!leftIsLog&&rstep>0) nGrid=Math.max(SPLITS,Math.ceil((dMaxY-lmin)/rstep-1e-9));
+  var lmax;
+  if(rmax!==null&&rmax>lmin) lmax=rmax;                                  /* 给了最大值：以它为准 */
+  else if(rstep>0) lmax=lmin+rstep*nGrid;                               /* 只给间隔：按格数推最大值 */
+  else lmax=lmin+niceStep(dMaxY-lmin,nGrid)*nGrid;                       /* 都给空：取好看的步长 */
+  if(!(lmax>lmin)) lmax=lmin+1;
+  var lstep=(lmax-lmin)/nGrid;                                           /* 强制等分，保证与网格一一对应 */
+  rmin=lmin; rmax=lmax;
+
+  /* 3) 刻度（两侧同格数 ⇒ 同一批 y 坐标） */
+  var logTicks=[], linTicks=[];
+  for(var k=0;k<=nGrid;k++){
+    if(leftIsLog) logTicks.push(Math.pow(10,Math.round((loE+k*st)*1e9)/1e9));
+    linTicks.push(lmin+k*lstep);
+  }
+  /* 自动值写进占位提示，便于核对为什么是这个范围 */
+  phSet('ymin',leftIsLog?logLabel(ymin):linLabel(ymin));
+  phSet('ymax',leftIsLog?logLabel(ymax):linLabel(ymax));
+  phSet('rmin',linLabel(rmin));
+  phSet('rmax',linLabel(rmax));
+  phSet('rstep',linLabel(lstep));
   var xticks=[];
   if(state.showPoints){
     state.feature.forEach(function(v){ if(v>=xmin-1e-9&&v<=xmax+1e-9) xticks.push(v); });
