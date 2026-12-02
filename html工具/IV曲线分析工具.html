@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IV 曲线分析工具 · 本地版</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --panel:#fff; --ink:#1f2937; --muted:#6b7280;
+    --line:#dfe4ea; --accent:#2563eb; --accent-soft:#eff6ff;
+    --chip:#eef2ff; --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.05);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1860px;margin:0 auto;padding:18px 20px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:14px}
+  h1{font-size:20px;margin:0;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:12px}
+  .badge{background:#e8f5e9;color:#1b7f3a;border:1px solid #bfe4c8;border-radius:99px;
+         padding:2px 9px;font-size:11px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+  button,select,input{font:inherit}
+  button{background:var(--panel);border:1px solid var(--line);border-radius:7px;
+         padding:7px 12px;cursor:pointer;color:var(--ink);transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#1d4ed8;color:#fff}
+  .grid{display:grid;grid-template-columns:minmax(290px,.92fr) minmax(0,2.5fr);
+        gap:12px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        box-shadow:var(--shadow);padding:13px 15px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .card h2::before{content:"";width:3px;height:14px;background:var(--accent);border-radius:2px}
+  .hint-inline{font-size:11px;color:#9ca3af;font-weight:400}
+  h3{font-size:12.5px;margin:14px 0 7px;color:#374151;display:flex;align-items:center;gap:8px}
+  h3:first-of-type{margin-top:3px}
+  textarea{width:100%;height:132px;resize:vertical;border:1px solid var(--line);
+           border-radius:7px;padding:8px 10px;font:11.5px/1.6 Consolas,Menlo,monospace;
+           background:#fff;color:var(--ink)}
+  textarea:focus,input:focus,select:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+  .hint{font-size:11.5px;color:var(--muted);margin:7px 0 0}
+  .row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:9px}
+  .row label{font-size:12px;color:var(--muted)}
+  input[type=text],input[type=number],select{border:1px solid var(--line);border-radius:6px;
+        padding:5px 8px;background:#fff;color:var(--ink)}
+  input[type=range]{accent-color:var(--accent);width:118px;vertical-align:middle}
+  table{border-collapse:collapse;width:100%;font-size:11.5px}
+  th,td{border:1px solid var(--line);padding:4px 6px;text-align:right;white-space:nowrap}
+  th{background:#f8fafc;font-weight:600;color:#374151;text-align:center}
+  td.name,th.name{text-align:left;background:#fbfcfe;font-weight:600}
+  tr.ratio td{color:#7c3aed}
+  tr.total td{background:#fff7ed;font-weight:600}
+  tr.sep td{border-top:2px solid var(--accent)}
+  /* W/L 行内编辑：外观像普通数值，聚焦时才显示输入框边界 */
+  td.wledit{padding:2px 4px}
+  input.wlin{display:block;margin-left:auto;width:84px;max-width:100%;box-sizing:border-box;
+        height:19px;line-height:17px;padding:0 5px;
+        font:inherit;font-size:11.5px;font-weight:600;text-align:right;
+        color:var(--ink);background:transparent;border:1px solid transparent;border-radius:5px;
+        cursor:text;-moz-appearance:textfield;transition:border-color .15s,background .15s}
+  input.wlin:hover{border-color:#fdba74;background:#fff}
+  input.wlin:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+  input.wlin::-webkit-outer-spin-button,input.wlin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+  /* 右侧：曲线 + 参数成组，可整组折叠 */
+  .colR{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .group{margin-bottom:10px}
+  .groupbar{display:flex;align-items:center;gap:8px;background:#eef2f7;border:1px solid var(--line);
+            border-radius:9px;padding:6px 10px;margin-bottom:8px;cursor:pointer;user-select:none;transition:.15s}
+  .groupbar:hover{background:#e6ecf5;border-color:#c7d5e6}
+  .groupbar b{font-size:12.5px;color:#1f2937}
+  .groupbar .mini{background:#fff}
+  .group.collapsed .rowpair{display:none}
+  .rowpair{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1.08fr);gap:12px;align-items:stretch}
+  .rowpair>.card{margin-bottom:0;min-width:0}
+  .rowpair>.card h2{margin-bottom:8px}
+  .case-card{border:1px solid var(--line);border-radius:8px;margin-bottom:7px;background:#fbfcfe;overflow:hidden}
+  .case-summary{display:flex;align-items:center;gap:7px;padding:7px 9px;cursor:pointer;font-size:12px;
+                user-select:none}
+  .case-summary:hover{background:#f1f5f9}
+  .case-summary b{font-weight:600}
+  .case-summary .meta{color:var(--muted);font-size:11px;flex:1}
+  .case-body{padding:0 9px 9px;border-top:1px dashed var(--line)}
+  .case-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;font-size:11.5px;color:var(--muted)}
+  .case-head input[type=text]{width:120px;font-size:12px}
+  .case-head input[type=number]{width:74px;font-size:12px}
+  .case-head input[type=color]{width:30px;height:23px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+  .mini{font-size:11px;padding:3px 8px}
+  .swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;flex:none}
+  .chart{width:100%;height:520px;display:block;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .opt{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#374151;
+       background:#f8fafc;border:1px solid var(--line);border-radius:6px;height:29px;padding:0 10px;
+       cursor:pointer;transition:.15s}
+  .opt:hover{border-color:#93c5fd;background:var(--accent-soft)}
+  /* 单选/复选统一为圆形指示器，尺寸与基线一致 */
+  input[type=radio],input[type=checkbox]{
+    -webkit-appearance:none;appearance:none;width:14px;height:14px;flex:none;margin:0;
+    border:1.5px solid #a8b1bd;border-radius:50%;background:#fff;cursor:pointer;
+    vertical-align:-2px;transition:.15s;
+  }
+  input[type=radio]:hover,input[type=checkbox]:hover{border-color:var(--accent)}
+  input[type=radio]:checked,input[type=checkbox]:checked{
+    border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3.2px #fff;
+  }
+  .opt input{accent-color:var(--accent);margin:0;cursor:pointer}
+  .optwrap{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:200px}
+  .axgrid{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr);
+          gap:7px 6px;align-items:center;margin:0 0 9px}
+  .axgrid label{font-size:12px;color:var(--muted);white-space:nowrap}
+  .axgrid .axname{color:#374151;font-weight:600}
+  .axgrid input{width:100%;min-width:0;padding:5px 6px;font-size:12px}
+  .tip{position:fixed;pointer-events:none;background:rgba(17,24,39,.94);color:#fff;
+       padding:7px 9px;border-radius:6px;font-size:11.5px;line-height:1.55;display:none;z-index:99;
+       box-shadow:0 6px 20px rgba(0,0,0,.2)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;
+         padding:9px 15px;border-radius:8px;z-index:200;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .note b{color:#374151}
+  .pill{display:inline-block;background:var(--chip);color:#3730a3;border-radius:5px;padding:1px 6px;font-size:11px}
+  .footer{margin-top:18px;font-size:11px;color:#9ca3af;text-align:center}
+  @media(max-width:1320px){.grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.chart{height:340px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>IV 曲线分析工具</h1>
+    <span class="badge">100% 本地运行 · 数据不上传</span>
+    <span class="sub">导入 Excel → 每个 Case 独立数据 → 中间看曲线 / 右侧看参数 → 导出 Excel / CSV / PNG</span>
+  </header>
+
+  <div class="toolbar">
+    <button class="primary" id="btnRestore">恢复初始</button>
+    <button id="btnImportXlsx">导入 Excel</button>
+    <button id="btnTpl">下载导入模板</button>
+    <button id="btnAddCase">+ 添加 Case</button>
+    <button id="btnClear">清空</button>
+    <span style="flex:1"></span>
+    <button id="btnXlsx">导出 Excel(.xlsx)</button>
+    <button id="btnCsv">导出 CSV</button>
+    <button id="btnPng">导出曲线 PNG</button>
+    <button id="btnJson">导出 JSON</button>
+    <input type="file" id="fileXlsx" accept=".xlsx,.xlsm" hidden>
+  </div>
+
+  <div class="grid">
+    <!-- 左列：数据 + 设置 -->
+    <div>
+      <div class="card">
+        <h2>① Case 数据输入</h2>
+        <div id="caseList"></div>
+        <button id="btnAddCase2" style="width:100%">+ 添加 Case</button>
+        <p class="hint">默认折叠；点标题行或右侧按钮都可展开「预览/修改」两列（电压、电流）数据。导入 Excel 时会自动识别每组电压列与电流列。</p>
+      </div>
+
+      <div class="card">
+        <h2>② 计算与绘图设置</h2>
+        <div class="row"><label>温度 ℃</label><input id="temp" type="text" value="25" style="width:58px">
+          <label>Vds V</label><input id="vds" type="text" value="10" style="width:58px">
+          <label>Vth 目标电流(均一化)</label><input id="itarget" type="text" value="1E-9" style="width:78px"></div>
+        <div class="row"><label>纵轴</label>
+          <label class="opt"><input type="radio" name="axisMode" value="both" checked> 对数 + 线性（双 Y 轴）</label>
+          <label class="opt"><input type="radio" name="axisMode" value="log"> 仅对数轴</label>
+          <label class="opt"><input type="radio" name="axisMode" value="lin"> 仅线性轴</label>
+        </div>
+        <div class="row"><label>曲线粗细</label>
+          <input id="lineW" type="range" min="1" max="6" step="0.5" value="2">
+          <span id="lineWVal" class="hint" style="margin:0;display:inline-block;min-width:52px">2.0 px</span></div>
+        <div class="row"><label>曲线平滑</label>
+          <label class="opt"><input type="checkbox" id="smoothToggle" checked> SG + 平滑</label></div>
+        <p class="hint" id="devHint">平滑只改曲线外观，不改变右侧参数表数值。</p>
+        <p class="hint">双轴模式下每条 Case 会画两遍：细线走左侧对数轴（看清关态），粗线走右侧线性轴（看清开态）。</p>
+      </div>
+
+      <div class="card">
+        <h2>③ 图片导出设置</h2>
+        <div class="row"><label>导出分辨率</label>宽 <input id="imgW" type="number" value="1080" style="width:76px"> ×
+          高 <input id="imgH" type="number" value="800" style="width:76px"> px</div>
+        <p class="hint" id="imgSizeHint">当前导出尺寸：1080 × 800 px（网页预览与导出图同比例）</p>
+        <div class="row"><label class="opt"><input type="checkbox" id="xlsImg" checked> 导出 Excel 时内嵌曲线图</label></div>
+        <div class="axgrid">
+          <label class="axname">X 轴 (V)</label><label>最小</label><input id="xmin" type="text" placeholder="自动"><label>最大</label><input id="xmax" type="text" placeholder="自动"><label>间隔</label><input id="xstep" type="text" placeholder="自动">
+          <label class="axname">左 Y（对数）</label><label>最小</label><input id="ymin" type="text" placeholder="自动"><label>最大</label><input id="ymax" type="text" placeholder="自动"><label>间隔</label><input id="ystep" type="text" placeholder="自动">
+          <label class="axname">右 Y（线性）</label><label>最小</label><input id="rmin" type="text" placeholder="自动"><label>最大</label><input id="rmax" type="text" placeholder="自动"><label>间隔</label><input id="rstep" type="text" placeholder="自动">
+        </div>
+        <div class="row" style="margin-top:2px"><label class="opt"><input type="checkbox" id="showPoints"> 优先显示特征电压点</label></div>
+        <div class="row" id="featRow" style="display:none"><label>特征电压点</label>
+          <input id="featList" type="text" value="20,15,10,0,-6,-10,-15" style="flex:1;min-width:160px"
+                 placeholder="用逗号分隔，如 20,15,10,0,-6,-10"></div>
+        <p class="hint">留空＝自动。<b>左 Y 间隔</b>在对数轴下表示每格跨越的 decade 数（1＝每 10 倍一格，0.5＝半格）。<br>
+          特征电压点可自由增删（逗号/空格分隔），它同时决定参数表里的 Ion / Ioff 行；勾选「优先显示」后 X 轴刻度改用这些点。</p>
+      </div>
+
+      <div class="card">
+        <h2>说明</h2>
+        <div class="note">
+          <b>1.</b> 均一化 = I/(W/L)，W/L 可在 Case 展开区或右侧参数表的 W/L 行直接修改；<b>2.</b> 原表行号硬编码取值改为按电压就近查找；<br>
+          <b>3.</b> 除零显示“—”，无 <span class="pill">#DIV/0!</span>；<b>4.</b> 对数 / 线性同图双轴，无需再复制 <span class="pill">-L</span> 副本；<br>
+          <b>5.</b> 未均一化 / 均一化两套参数与两张曲线同时输出，PNG 图内自带图例；<br>
+          <b>6.</b> 导出 Excel 时两张曲线图会分别插到「未均一化参数」「均一化参数」表右侧（可在 ③ 里关闭）。
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：IV 曲线 + 关键参数，按「未均一化 / 均一化」成组，可整组折叠 -->
+    <div class="colR">
+
+      <section class="group" id="grpRaw">
+        <div class="groupbar">
+          <b>未均一化（原始电流）</b>
+          <span class="hint-inline">IV 曲线与关键参数为一组，点此整组折叠 / 展开</span>
+          <span style="flex:1"></span>
+          <button class="mini gbtn">折叠</button>
+        </div>
+        <div class="rowpair">
+          <div class="card">
+            <h2>④ IV 转移特性曲线
+              <span class="hint-inline">（鼠标移到曲线上可查看该电压下各 Case 的电流。对数轴自动忽略 0 与空值。）</span>
+              <button class="mini dl" data-mode="raw" style="margin-left:auto">下载此图 PNG</button></h2>
+            <canvas id="chartRaw" class="chart"></canvas>
+          </div>
+          <div class="card">
+            <h2>⑤ 关键参数</h2>
+            <div class="scroll"><table id="paramRaw"></table></div>
+            <p class="hint">电流 3.97E-04 = 3.97×10⁻⁴ A；Ratio = (本 Case − 基准)/基准；Switch 单位 µA/pA。<b>W/L 行可直接点击修改</b>（回车或点别处生效，两套表与曲线同步更新）。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="group collapsed" id="grpNorm">
+        <div class="groupbar">
+          <b>均一化 I / (W/L)</b>
+          <span class="hint-inline">IV 曲线与关键参数为一组，点此整组折叠 / 展开</span>
+          <span style="flex:1"></span>
+          <button class="mini gbtn">展开</button>
+        </div>
+        <div class="rowpair">
+          <div class="card">
+            <h2>④ IV 转移特性曲线
+              <span class="hint-inline">（鼠标移到曲线上可查看该电压下各 Case 的电流。对数轴自动忽略 0 与空值。）</span>
+              <button class="mini dl" data-mode="norm" style="margin-left:auto">下载此图 PNG</button></h2>
+            <canvas id="chartNorm" class="chart"></canvas>
+          </div>
+          <div class="card">
+            <h2>⑤ 关键参数</h2>
+            <div class="scroll"><table id="paramNorm"></table></div>
+            <p class="hint">均一化值 = I / (W/L)，单位 A；Ratio 与 Switch 均为比值，与 W/L 无关，故两套表里这两类行数值相同。<b>W/L 行可直接点击修改</b>（回车或点别处生效）。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="footer">单文件工具 · 无网络请求 · 可直接双击用 Edge / Chrome 打开</div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var clamp = function(v,a,b){ return Math.max(a,Math.min(b,v)); };
+var DEFAULT_FEATS = [20,15,10,0,-6,-10,-15];
+
+var state = {
+  cases: [], ref: 0, results: null,
+  axisMode: 'both', lineW: 2, smoothMethod: 'sgcr', devPct: 0,
+  showPoints: false, feature: DEFAULT_FEATS.slice(),
+  hoverV: null, hoverMode: null, layout: {}, rows: []
+};
+/* 16 色循环：导入 Case 数量不设上限，超过 16 个会继续循环取色 */
+var COLORS = ['#2563eb','#dc2626','#059669','#d97706','#7c3aed','#0891b2','#db2777','#4d7c0f',
+              '#b45309','#0d9488','#9333ea','#c2410c','#0369a1','#65a30d','#be123c','#4338ca'];
+
+/* ---------- formatting ---------- */
+function sci(v,d){
+  if(v===null||v===undefined||!isFinite(v)) return '—';
+  d = d===undefined?2:d;
+  var p=v.toExponential(d).split('e'), e=parseInt(p[1],10);
+  return p[0]+'E'+(e<0?'-':'+')+String(Math.abs(e)).padStart(2,'0');
+}
+function num(v,d){ return (v===null||v===undefined||!isFinite(v))?'—':v.toFixed(d===undefined?2:d); }
+function pct(v){ return (v===null||v===undefined||!isFinite(v))?'—':(v*100).toFixed(2)+'%'; }
+function parseNum(s){ s=String(s).trim(); if(s===''||s==='#'||s==='#N/A') return null;
+  var n=Number(s.replace(/,/g,'')); return isFinite(n)?n:null; }
+function fmtV(v){ return String(+(+v).toFixed(4)); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(msg){
+  var t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(function(){ t.remove(); },2600);
+}
+function parseFeats(s){
+  var arr=String(s||'').split(/[,，;、\/\s]+/).map(function(t){ return parseNum(t); })
+    .filter(function(v){ return v!==null && isFinite(v); });
+  var seen={}, out=[];
+  arr.forEach(function(v){ var k=String(v); if(!seen[k]){ seen[k]=1; out.push(v); } });
+  return out.length?out:DEFAULT_FEATS.slice();
+}
+
+/* ---------- Case parsing ---------- */
+function parseCaseText(text){
+  var lines=String(text||'').split(/\r?\n/).filter(function(l){ return l.trim()!==''; });
+  var v=[], i=[];
+  lines.forEach(function(l){
+    var p=l.indexOf('\t')>=0 ? l.split('\t') : (l.indexOf(',')>=0 ? l.split(',') : l.trim().split(/\s+/));
+    var a=parseNum(p[0]), b=parseNum(p[1]);
+    if(a===null||b===null) return;
+    v.push(a); i.push(b);
+  });
+  return {v:v,i:i};
+}
+function caseText(c){
+  if(c.text) return c.text;
+  var lines=['电压\t'+c.name];
+  for(var k=0;k<c.v.length;k++) lines.push(c.v[k]+'\t'+sci(c.i[k],4));
+  return lines.join('\n');
+}
+function parseAllCases(){
+  state.cases.forEach(function(c,idx){
+    var ta=$('caseText'+idx);
+    if(ta){ c.text=ta.value; var r=parseCaseText(c.text); c.v=r.v; c.i=r.i; }
+  });
+  if(state.ref>=state.cases.length) state.ref=0;
+}
+function defaultWl(name){ return /5\.2|CL5\.2/i.test(name) ? 3000/5.2 : 3000/4.5; }
+function newCase(name,v,i){
+  v=v||[]; i=i||[];
+  return {name:name,wl:defaultWl(name),color:COLORS[state.cases.length%COLORS.length],
+          show:true,expanded:false,text:'',v:v,i:i};
+}
+
+/* ---------- metrics ---------- */
+function valueAt(c,V){
+  var best=-1,bd=Infinity;
+  for(var k=0;k<c.v.length;k++){ var d=Math.abs(c.v[k]-V); if(d<bd){bd=d;best=k;} }
+  if(best<0||c.i[best]===null||c.i[best]===undefined) return null;
+  var step=c.v.length>1?Math.abs(c.v[1]-c.v[0]):1;
+  return bd<=Math.max(step*0.6,1e-6) ? c.i[best] : null;
+}
+function normI(c,k){ var x=c.i[k]; return x===null?null:x/c.wl; }
+function vthOf(c,target,normalized){
+  for(var k=0;k<c.v.length-1;k++){
+    var a=normalized?normI(c,k):c.i[k], b=normalized?normI(c,k+1):c.i[k+1];
+    if(a===null||b===null) continue;
+    if((a-target)*(b-target)<=0 && b!==a){
+      var f=(target-a)/(b-a);
+      return clamp(c.v[k]+f*(c.v[k+1]-c.v[k]),c.v[k],c.v[k+1]);
+    }
+  }
+  return null;
+}
+function nearestFeat(feats,t){
+  if(!feats.length) return null;
+  var best=feats[0];
+  feats.forEach(function(v){ if(Math.abs(v-t)<Math.abs(best-t)) best=v; });
+  return best;
+}
+function computeSet(normalized, it, feats){
+  var cases=state.cases;
+  var out={cur:{},rat:{},sw:[],imin:[],vgmin:[],vth:[],dvth:[],wl:[]};
+  function cur(c,V){ var x=valueAt(c,V); return x===null?null:(normalized?x/c.wl:x); }
+  feats.forEach(function(V){
+    out.cur[V]=cases.map(function(c){ return cur(c,V); });
+    var refv=out.cur[V][state.ref];
+    out.rat[V]=out.cur[V].map(function(x){
+      return (x===null||refv===null||refv===undefined||refv===0)?null:(x-refv)/refv; });
+  });
+  var pa=nearestFeat(feats,15), pb=nearestFeat(feats,-15);
+  var qa=nearestFeat(feats,20), qb=nearestFeat(feats,-6);
+  function swVals(a,b){
+    if(a===null||b===null||out.cur[a]===undefined||out.cur[b]===undefined) return [];
+    return out.cur[a].map(function(x,i){
+      var y=out.cur[b][i];
+      if(x===null||y===null||!(y>0)) return null;
+      return (x*1e6)/(y*1e12);
+    });
+  }
+  out.sw.push({a:pa,b:pb,vals:swVals(pa,pb),label:'Switch('+fmtV(pa)+'/'+fmtV(pb)+')'});
+  out.sw.push({a:qa,b:qb,vals:swVals(qa,qb),label:'Switch('+fmtV(qa)+'/'+fmtV(qb)+')'});
+  cases.forEach(function(c){
+    var mn=null,mi=-1;
+    for(var k=0;k<c.i.length;k++){
+      var x=normalized?normI(c,k):c.i[k];
+      if(x!==null&&(mn===null||x<mn)){mn=x;mi=k;}
+    }
+    out.imin.push(mn); out.vgmin.push(mi>=0?c.v[mi]:null);
+    out.vth.push(vthOf(c,normalized?it:it*c.wl,normalized));
+    out.wl.push(c.wl);
+  });
+  out.dvth=[];
+  cases.forEach(function(c,idx){ out.dvth.push(
+    out.vth[idx]!==null&&out.vth[state.ref]!==null ? out.vth[idx]-out.vth[state.ref] : null); });
+  return out;
+}
+function buildRows(feats){
+  var pos=feats.filter(function(v){return v>0;}).sort(function(a,b){return b-a;});
+  var neg=feats.filter(function(v){return v<=0;}).sort(function(a,b){return b-a;});
+  var rows=[];
+  pos.forEach(function(v){
+    rows.push({k:'cur',v:v,label:'Ion('+fmtV(v)+')',f:'sci'});
+    rows.push({k:'rat',v:v,label:'Ratio[Ion('+fmtV(v)+')]',f:'pct',cls:'ratio'});
+  });
+  neg.forEach(function(v){
+    rows.push({k:'cur',v:v,label:'Ioff('+fmtV(v)+')',f:'sci'});
+    rows.push({k:'rat',v:v,label:'Ratio[Ioff('+fmtV(v)+')]',f:'pct',cls:'ratio'});
+  });
+  rows.push({k:'sw',sw:0,label:'Switch('+fmtV(nearestFeat(feats,15))+'/'+fmtV(nearestFeat(feats,-15))+')',f:'num2',cls:'sep'});
+  rows.push({k:'sw',sw:1,label:'Switch('+fmtV(nearestFeat(feats,20))+'/'+fmtV(nearestFeat(feats,-6))+')',f:'num2'});
+  rows.push({k:'imin',label:'Ioff(min)',f:'sci',cls:'sep'});
+  rows.push({k:'vgmin',label:'VGS @Ioff(min)',f:'num2'});
+  rows.push({k:'vth',label:'Vth',f:'num3',cls:'sep'});
+  rows.push({k:'dvth',label:'ΔVth',f:'num3'});
+  rows.push({k:'wl',label:'W/L',f:'num2',cls:'total'});
+  return rows;
+}
+function compute(){
+  var it=parseNum($('itarget').value); if(it===null||it<=0) it=1e-9;
+  state.feature=parseFeats($('featList').value);
+  state.rows=buildRows(state.feature);
+  state.results={ raw:computeSet(false,it,state.feature), norm:computeSet(true,it,state.feature) };
+}
+function rowValues(set,r){
+  if(r.k==='cur') return set.cur[r.v]||[];
+  if(r.k==='rat') return set.rat[r.v]||[];
+  if(r.k==='sw') return (set.sw[r.sw]||{vals:[]}).vals||[];
+  return set[r.k]||[];
+}
+
+/* ---------- Case UI (collapsed by default) ---------- */
+function renderCases(){
+  var h='';
+  state.cases.forEach(function(c,i){
+    h+='<div class="case-card">'+
+       '<div class="case-summary" data-toggle="'+i+'">'+
+       '<i class="swatch" style="background:'+c.color+'"></i><b>'+escapeHtml(c.name)+'</b>'+
+       '<span class="meta">W/L '+num(c.wl,2)+' · '+c.v.length+' 点</span>'+
+       '<button class="mini">'+(c.expanded?'收起':'预览/修改')+'</button></div>'+
+       '<div class="case-body" id="caseBody'+i+'" '+(c.expanded?'':'style="display:none"')+'>'+
+       '<div class="case-head">'+
+       '<input type="text" class="cname" data-i="'+i+'" value="'+escapeHtml(c.name)+'" title="Case 名称">'+
+       'W/L <input type="number" step="any" class="cwl" data-i="'+i+'" value="'+(+c.wl.toFixed(3))+'">'+
+       '<input type="color" class="ccolor" data-i="'+i+'" value="'+c.color+'" title="颜色">'+
+       '<label><input type="checkbox" class="cshow" data-i="'+i+'" '+(c.show?'checked':'')+'> 绘图</label>'+
+       '<label><input type="radio" name="ref" class="cref" data-i="'+i+'" '+(state.ref===i?'checked':'')+'> 基准</label>'+
+       '<button class="mini cremove" data-i="'+i+'">删除</button></div>'+
+       '<textarea class="ctext" id="caseText'+i+'" spellcheck="false" placeholder="电压\t电流（每行一组）">'+
+       escapeHtml(caseText(c))+'</textarea>'+
+       '<button class="mini capply" data-i="'+i+'" style="margin-top:6px">应用修改</button></div></div>';
+  });
+  $('caseList').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('.case-summary'),function(el){
+    el.addEventListener('click',function(ev){
+      if(ev.target.closest('.cremove,.capply')) return;
+      var i=+el.dataset.toggle, c=state.cases[i];
+      c.expanded=!c.expanded;
+      var body=$('caseBody'+i); if(body) body.style.display=c.expanded?'':'none';
+      var btn=el.querySelector('.mini'); if(btn) btn.textContent=c.expanded?'收起':'预览/修改';
+    });
+  });
+  function bind(sel,ev,fn){ Array.prototype.forEach.call(document.querySelectorAll(sel),function(el){
+    el[ev]=function(ev2){ if(ev2&&ev2.stopPropagation) ev2.stopPropagation(); fn(el,+el.dataset.i); }; }); }
+  bind('.cname','onchange',function(el,i){ state.cases[i].name=el.value; renderAll(); });
+  bind('.cwl','onchange',function(el,i){ var v=parseNum(el.value); if(v&&v>0){state.cases[i].wl=v;renderAll();} });
+  bind('.ccolor','oninput',function(el,i){ state.cases[i].color=el.value; redraw(); });
+  bind('.cshow','onchange',function(el,i){ state.cases[i].show=el.checked; redraw(); });
+  bind('.cref','onchange',function(el,i){ if(el.checked){state.ref=i;renderAll();} });
+  bind('.cremove','onclick',function(el,i){
+    if(state.cases.length<=1) return alert('至少保留一个 Case');
+    state.cases.splice(i,1); if(state.ref>=state.cases.length) state.ref=0; renderAll();
+  });
+  bind('.capply','onclick',function(){ parseAllCases(); renderAll(); toast('数据已应用'); });
+}
+
+/* ---------- parameter tables ---------- */
+function fmt(k,v){ return k==='sci'?sci(v):k==='pct'?pct(v):k==='num2'?num(v,2):num(v,3); }
+function renderParams(){
+  [['raw','paramRaw'],['norm','paramNorm']].forEach(function(pair){
+    var set=state.results[pair[0]];
+    var h='<thead><tr><th class="name">参数</th>';
+    state.cases.forEach(function(c,i){ h+='<th>'+escapeHtml(c.name)+(i===state.ref?' ★':'')+'</th>'; });
+    h+='</tr></thead><tbody>';
+    state.rows.forEach(function(r){
+      var vals=rowValues(set,r);
+      h+='<tr class="'+(r.cls||'')+'"><td class="name">'+r.label+'</td>';
+      if(r.k==='wl'){
+        /* W/L 行直接可编辑：改完回车或失焦即重算两套参数与两张曲线 */
+        state.cases.forEach(function(c,i){
+          h+='<td class="wledit"><input type="number" step="any" min="0" class="wlin" '+
+             'data-i="'+i+'" value="'+(+c.wl.toFixed(3))+'" title="直接修改 W/L，回车或点别处生效"></td>';
+        });
+      } else {
+        vals.forEach(function(v){ h+='<td>'+fmt(r.f,v)+'</td>'; });
+      }
+      h+='</tr>';
+    });
+    $(pair[1]).innerHTML=h+'</tbody>';
+    Array.prototype.forEach.call($(pair[1]).querySelectorAll('.wlin'),function(inp){
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='Enter'){ e.preventDefault(); inp.blur(); }
+        else if(e.key==='Escape'){ inp.value=+state.cases[+inp.dataset.i].wl.toFixed(3); inp.blur(); }
+      });
+      inp.addEventListener('change',function(){
+        var i=+inp.dataset.i, v=parseNum(inp.value);
+        if(v===null||!(v>0)){ inp.value=+state.cases[i].wl.toFixed(3); toast('W/L 需大于 0'); return; }
+        if(Math.abs(v-state.cases[i].wl)<1e-12) return;
+        state.cases[i].wl=v;
+        compute(); renderAll();
+        toast('W/L 已更新：'+state.cases[i].name+' → '+num(v,3));
+      });
+    });
+  });
+}
+
+/* ---------- chart ---------- */
+function chartData(normalized){
+  return state.cases.map(function(c){
+    return c.i.map(function(x){ return x===null?null:(normalized?x/c.wl:x); });
+  });
+}
+function niceStep(range,n){
+  if(!(range>0)) return 1;
+  var raw=range/n, mag=Math.pow(10,Math.floor(Math.log10(raw))), k=raw/mag;
+  return (k<=1?1:k<=2?2:k<=5?5:10)*mag;
+}
+function logLabel(v){
+  if(!(v>0)) return '—';
+  var e=Math.floor(Math.log10(v)+1e-9), m=v/Math.pow(10,e);
+  if(m>=9.95){ m=1; e+=1; }
+  return m.toFixed(1)+'E'+(e<0?'-':'+')+String(Math.abs(e)).padStart(2,'0');
+}
+function linLabel(v){
+  if(v===0) return '0.0E+00';
+  return sci(v,1);
+}
+function stepDecimals(s){
+  if(s>=1) return 0;
+  if(s>=0.1) return 1;
+  if(s>=0.01) return 2;
+  return 3;
+}
+function layoutLegend(g,entries,maxW,fs){
+  var gap=Math.round(fs*1.5), sampleW=Math.round(fs*2.1), rows=[], cur=[], curW=0;
+  entries.forEach(function(e){
+    var w=sampleW+6+g.measureText(e.label).width;
+    var add=cur.length?(gap+w):w;
+    if(cur.length&&(curW+add)>maxW){ rows.push({items:cur,width:curW}); cur=[]; curW=0; add=w; }
+    cur.push({e:e,w:w}); curW+=add;
+  });
+  if(cur.length) rows.push({items:cur,width:curW});
+  return {rows:rows,sampleW:sampleW,gap:gap,rowH:Math.round(fs*1.7)};
+}
+/* ---------- 曲线平滑：所有方案统一输出「细分折线点集」 ----------
+   统一采样成 polyline 的好处：绘制只有一个入口、像素密度足够、便于度量偏离量 */
+var SG5=[-3,12,17,12,-3].map(function(v){return v/35;});
+var SG7=[-2,3,6,7,6,3,-2].map(function(v){return v/21;});
+var SG9=[-21,14,39,54,59,54,39,14,-21].map(function(v){return v/231;});
+
+/* Savitzky-Golay：局部二次多项式最小二乘，保峰保形（不像移动平均会把峰削平） */
+function sgSmooth(pts,coef){
+  var n=pts.length, win=coef.length, half=(win-1)/2;
+  if(n<win+2) return pts.slice();
+  var d0=pts[1][0]-pts[0][0];
+  if(!(d0>0)) return pts.slice();
+  for(var i=1;i<n-1;i++){                       /* 只对等距采样做，非等距自动跳过 */
+    var dd=pts[i+1][0]-pts[i][0];
+    if(Math.abs(dd-d0)>Math.abs(d0)*0.05) return pts.slice();
+  }
+  var yv=pts.map(function(p){return p[1];}), res=yv.slice();
+  for(var k=half;k<n-half;k++){
+    var s=0; for(var j=0;j<win;j++) s+=coef[j]*yv[k-half+j];
+    res[k]=s;
+  }
+  return pts.map(function(p,i){ return [p[0],res[i]]; });
+}
+
+/* monotone cubic Hermite（PCHIP）：穿过每个原始点且不过冲 */
+function pchipSample(pts,per){
+  var n=pts.length; if(n<2) return pts.slice();
+  var h=[],d=[],m=[];
+  for(var i=0;i<n-1;i++){ var dx=pts[i+1][0]-pts[i][0];
+    h[i]=dx; d[i]=dx!==0?(pts[i+1][1]-pts[i][1])/dx:0; }
+  m[0]=d[0]; m[n-1]=d[n-2];
+  for(var k=1;k<n-1;k++){
+    if(d[k-1]*d[k]<=0){ m[k]=0; }
+    else { var w1=2*h[k]+h[k-1], w2=h[k]+2*h[k-1];
+           m[k]=(w1+w2)/(w1/d[k-1]+w2/d[k]); }
+  }
+  var out=[pts[0]];
+  for(var j=0;j<n-1;j++){
+    if(!(h[j]>0)){ out.push(pts[j+1]); continue; }
+    var y0=pts[j][1], y1=pts[j+1][1], m0=m[j]*h[j], m1=m[j+1]*h[j];
+    for(var s=1;s<=per;s++){
+      var t=s/per, t2=t*t, t3=t2*t;
+      var y=(2*t3-3*t2+1)*y0+(t3-2*t2+t)*m0+(-2*t3+3*t2)*y1+(t3-t2)*m1;
+      out.push([pts[j][0]+h[j]*t, y]);
+    }
+  }
+  return out;
+}
+
+/* Catmull-Rom：Excel「带平滑线的散点图」用的就是这一类，最圆润 */
+function crSample(pts,per,tension){
+  var n=pts.length; if(n<2) return pts.slice();
+  var k=(tension===undefined?0.5:tension)/3, out=[pts[0]];
+  for(var i=0;i<n-1;i++){
+    var p0=pts[i>0?i-1:0], p1=pts[i], p2=pts[i+1], p3=pts[i+2<n?i+2:n-1];
+    var c1x=p1[0]+(p2[0]-p0[0])*k, c1y=p1[1]+(p2[1]-p0[1])*k;
+    var c2x=p2[0]-(p3[0]-p1[0])*k, c2y=p2[1]-(p3[1]-p1[1])*k;
+    for(var s=1;s<=per;s++){
+      var t=s/per, mt=1-t;
+      var a=mt*mt*mt, b=3*mt*mt*t, c=3*mt*t*t, dd=t*t*t;
+      out.push([a*p1[0]+b*c1x+c*c2x+dd*p2[0], a*p1[1]+b*c1y+c*c2y+dd*p2[1]]);
+    }
+  }
+  return out;
+}
+
+/* Chaikin：反复「切角」，几何上收敛到二次 B 样条，线条最顺 */
+function chaikinSample(pts,iters){
+  var cur=pts.slice();
+  for(var it=0;it<iters;it++){
+    if(cur.length<3) break;
+    var nx=[cur[0]];
+    for(var i=0;i<cur.length-1;i++){
+      var p=cur[i], q=cur[i+1];
+      nx.push([0.75*p[0]+0.25*q[0], 0.75*p[1]+0.25*q[1]]);
+      nx.push([0.25*p[0]+0.75*q[0], 0.25*p[1]+0.75*q[1]]);
+    }
+    nx.push(cur[cur.length-1]);
+    cur=nx;
+  }
+  return cur;
+}
+
+function sampleSeries(pts,method){
+  if(!pts||pts.length<2) return pts||[];
+  if(method==='pchip')    return pchipSample(pts,8);
+  if(method==='cr')       return crSample(pts,8);
+  if(method==='chaikin')  return chaikinSample(pts,3);
+  if(method==='sg')       return sgSmooth(pts,SG5);
+  if(method==='sgcr')     return crSample(sgSmooth(pts,SG5),8);
+  return pts.slice();
+}
+
+/* 偏离度量：原始折线与平滑后曲线之间的最大垂直偏差，占绘图区高度的百分比。
+   这是「平滑会不会把两条曲线的差异抹掉」的量化指标：越小越忠实原始数据 */
+function devOf(pts,curve,ph){
+  if(!curve||curve.length<2||!pts||pts.length<2||!(ph>0)) return 0;
+  var maxd=0, ci=0;
+  for(var i=0;i<pts.length-1;i++){
+    var xm=(pts[i][0]+pts[i+1][0])/2;
+    var ymRef=(pts[i][1]+pts[i+1][1])/2;
+    while(ci<curve.length-2&&curve[ci+1][0]<xm) ci++;
+    var a=curve[ci], b=curve[ci+1];
+    var t=(b[0]-a[0])!==0?(xm-a[0])/(b[0]-a[0]):0;
+    if(t<0) t=0; if(t>1) t=1;
+    var ym=a[1]+(b[1]-a[1])*t;
+    var dd=Math.abs(ym-ymRef);
+    if(dd>maxd) maxd=dd;
+  }
+  return maxd/ph*100;
+}
+
+function strokeSeries(g,pts){
+  var curve=sampleSeries(pts,state.smoothMethod);
+  if(curve.length<2) return;
+  g.beginPath();
+  g.moveTo(curve[0][0],curve[0][1]);
+  for(var i=1;i<curve.length;i++) g.lineTo(curve[i][0],curve[i][1]);
+  g.stroke();
+  return curve;
+}
+function renderPlot(g,W,H,mode,forExport){
+  var normalized=(mode==='norm'), sets=chartData(normalized);
+  var axisMode=state.axisMode;
+  var leftIsLog=(axisMode!=='lin');
+  var showLog=(axisMode!=='lin');
+  var showLin=(axisMode!=='log');
+  var fs=clamp(Math.round(Math.min(W,H)/42),10,24);
+  var legendFs=Math.max(9,Math.round(fs*0.8));
+
+  /* ----- data ranges ----- */
+  var allX=[], allY=[];
+  state.cases.forEach(function(c,i){
+    if(!c.show) return;
+    c.v.forEach(function(v){ allX.push(v); });
+    sets[i].forEach(function(y){ if(y!==null&&isFinite(y)&&y>0) allY.push(y); });
+  });
+  if(!allX.length) allX=[-20,30];
+  if(!allY.length) allY=[1e-12,1e-3];
+  var dataXMin=Math.min.apply(null,allX), dataXMax=Math.max.apply(null,allX);
+  var xmin=parseNum($('xmin').value); if(xmin===null) xmin=dataXMin;
+  var xmax=parseNum($('xmax').value); if(xmax===null) xmax=dataXMax;
+  if(xmax<=xmin) xmax=xmin+1;
+  var xstep=parseNum($('xstep').value); if(!(xstep>0)) xstep=niceStep(xmax-xmin,7);
+
+  var ymin=parseNum($('ymin').value), ymax=parseNum($('ymax').value), ystep=parseNum($('ystep').value);
+  if(ymin===null||!(ymin>0)) ymin=Math.pow(10,Math.floor(Math.log10(Math.min.apply(null,allY))));
+  if(ymax===null||!(ymax>ymin)) ymax=Math.pow(10,Math.ceil(Math.log10(Math.max.apply(null,allY))));
+  if(!(ystep>0)) ystep=1;
+
+  var rmin=parseNum($('rmin').value), rmax=parseNum($('rmax').value), rstep=parseNum($('rstep').value);
+  if(rmin===null) rmin=0;
+  if(rmax===null||rmax<=rmin) rmax=Math.max.apply(null,allY)*1.05;
+  if(!(rstep>0)) rstep=niceStep(rmax-rmin,6);
+
+  /* ----- ticks ----- */
+  var logTicks=[];
+  (function(){
+    var loE=Math.log10(ymin), hiE=Math.log10(ymax), st=ystep;
+    var k0=Math.ceil(loE/st-1e-9);
+    for(var k=0;k<240;k++){ var e=(k0+k)*st; if(e>hiE+1e-9) break;
+      logTicks.push(Math.pow(10,Math.round(e*1e9)/1e9)); }
+    if(!logTicks.length) logTicks=[ymin,ymax];
+  })();
+  var linTicks=[];
+  (function(){
+    var k0=Math.ceil(rmin/rstep-1e-9);
+    for(var k=0;k<240;k++){ var v=(k0+k)*rstep; if(v>rmax+1e-12*Math.abs(rmax)) break; linTicks.push(v); }
+    if(!linTicks.length) linTicks=[rmin,rmax];
+  })();
+  var xticks=[];
+  if(state.showPoints){
+    state.feature.forEach(function(v){ if(v>=xmin-1e-9&&v<=xmax+1e-9) xticks.push(v); });
+    if(!xticks.length) xticks=[xmin,xmax];
+  }else{
+    var xk0=Math.ceil(xmin/xstep-1e-9);
+    for(var xk=0;xk<400;xk++){ var xv=(xk0+xk)*xstep; if(xv>xmax+1e-9*Math.abs(xstep)) break; xticks.push(xv); }
+    if(!xticks.length) xticks=[xmin,xmax];
+  }
+
+  var leftTicks = leftIsLog?logTicks:linTicks;
+  var rightTicks = (axisMode==='both')?linTicks:null;
+  var leftLabel = leftIsLog?logLabel:linLabel;
+  var rightLabel = linLabel;
+
+  /* ----- margins ----- */
+  g.font=fs+'px Consolas,Menlo,monospace';
+  var wLeft=0; leftTicks.forEach(function(t){ wLeft=Math.max(wLeft,g.measureText(leftLabel(t)).width); });
+  var wRight=0; if(rightTicks) rightTicks.forEach(function(t){ wRight=Math.max(wRight,g.measureText(rightLabel(t)).width); });
+  var pad=Math.round(fs*0.5);
+  var titleGap=Math.round(fs*1.5);
+  var L=Math.round(wLeft+pad*2+titleGap);
+  var R=rightTicks?Math.round(wRight+pad*2+titleGap):Math.round(fs*0.9);
+  var pw=Math.max(40,W-L-R);
+
+  /* title */
+  var title=($('temp').value||'25')+'℃ (Vds='+($('vds').value||'10')+'V)'+(normalized?'   ·   均一化':'');
+  var titleFs=fs+3;
+  g.font='600 '+titleFs+'px sans-serif';
+  var tw=g.measureText(title).width;
+  while(tw>pw&&titleFs>9){ titleFs--; g.font='600 '+titleFs+'px sans-serif'; tw=g.measureText(title).width; }
+
+  /* legend entries：同一 Case 的对数/线性是同一条数据，图例只出现一次 */
+  var entries=[];
+  state.cases.forEach(function(c){
+    if(!c.show) return;
+    entries.push({label:c.name,color:c.color,w:Math.max(1.4,state.lineW*1.2)});
+  });
+  g.font=legendFs+'px sans-serif';
+  var leg=layoutLegend(g,entries,pw,legendFs);
+  var legendH=leg.rows.length?leg.rows.length*leg.rowH+Math.round(fs*0.3):0;
+
+  var tickH=Math.round(fs*1.25);
+  var xlabelH=Math.round(fs*1.7);
+  var T=Math.round(titleFs*1.2)+Math.round(fs*0.95);
+  var B=tickH+xlabelH+legendH+Math.round(fs*0.55);
+  var ph=Math.max(40,H-T-B);
+
+  /* ----- draw ----- */
+  g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+  var Ylog=function(y){
+    var lo=Math.log10(ymin), hi=Math.log10(ymax);
+    return T+ph-(Math.log10(y)-lo)/(hi-lo)*ph;
+  };
+  var Ylin=function(y){
+    return T+ph-(y-rmin)/(rmax-rmin)*ph;
+  };
+  var X=function(v){ return L+(v-xmin)/(xmax-xmin)*pw; };
+
+  /* grid */
+  g.lineWidth=1;
+  leftTicks.forEach(function(t){
+    var yy=leftIsLog?Ylog(t):Ylin(t);
+    if(yy<T-0.5||yy>T+ph+0.5) return;
+    g.strokeStyle='#eef1f5'; g.beginPath(); g.moveTo(L,yy); g.lineTo(W-R,yy); g.stroke();
+  });
+  xticks.forEach(function(v){
+    var xx=X(v); if(xx<L-0.5||xx>W-R+0.5) return;
+    g.strokeStyle='#f3f5f8'; g.beginPath(); g.moveTo(xx,T); g.lineTo(xx,T+ph); g.stroke();
+  });
+
+  /* axes */
+  g.strokeStyle='#cbd5e1';
+  g.beginPath(); g.moveTo(L,T); g.lineTo(L,T+ph); g.lineTo(W-R,T+ph); g.stroke();
+  if(rightTicks){ g.beginPath(); g.moveTo(W-R,T); g.lineTo(W-R,T+ph); g.stroke(); }
+
+  /* y tick labels */
+  g.font=fs+'px Consolas,Menlo,monospace'; g.textBaseline='middle';
+  g.fillStyle='#4b5563'; g.textAlign='right';
+  leftTicks.forEach(function(t){
+    var yy=leftIsLog?Ylog(t):Ylin(t);
+    if(yy<T-0.5||yy>T+ph+0.5) return;
+    g.fillText(leftLabel(t),L-pad,yy);
+  });
+  if(rightTicks){
+    g.textAlign='left';
+    rightTicks.forEach(function(t){
+      var yy=Ylin(t);
+      if(yy<T-1||yy>T+ph+1) return;
+      g.fillText(rightLabel(t),W-R+pad,yy);
+    });
+  }
+
+  /* x tick labels */
+  var xd=stepDecimals(xstep);
+  g.fillStyle='#4b5563'; g.textAlign='center'; g.textBaseline='top';
+  g.font=fs+'px Consolas,Menlo,monospace';
+  xticks.forEach(function(v){
+    var xx=X(v); if(xx<L-1||xx>W-R+1) return;
+    g.fillText(v.toFixed(xd),xx,T+ph+Math.round(fs*0.35));
+  });
+
+  /* axis titles */
+  g.fillStyle='#374151'; g.font=fs+'px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  var yTitleL='Id/A-'+(leftIsLog?'Log':'Line');
+  g.save(); g.translate(Math.round(fs*0.85),T+ph/2); g.rotate(-Math.PI/2);
+  g.fillText(yTitleL,0,0); g.restore();
+  if(rightTicks){
+    var yTitleR='Id/A-Line';
+    g.save(); g.translate(W-Math.round(fs*0.85),T+ph/2); g.rotate(Math.PI/2);
+    g.fillText(yTitleR,0,0); g.restore();
+  }
+  g.fillText('Vg (V)',L+pw/2,T+ph+tickH+Math.round(fs*0.75));
+
+  /* title */
+  g.fillStyle='#111827'; g.font='600 '+titleFs+'px sans-serif';
+  g.textAlign='center'; g.textBaseline='top';
+  g.fillText(title,W/2,Math.round(fs*0.35));
+
+  /* hover guide */
+  if(!forExport&&state.hoverV!==null&&state.hoverMode===mode){
+    var hx=X(state.hoverV);
+    if(hx>=L&&hx<=W-R){
+      g.strokeStyle='#94a3b8'; g.setLineDash([4,3]); g.lineWidth=1; g.beginPath();
+      g.moveTo(hx,T); g.lineTo(hx,T+ph); g.stroke(); g.setLineDash([]);
+    }
+  }
+
+  /* curves（裁剪在网格边界内，超出坐标范围的部分直接截断） */
+  g.save();
+  g.beginPath(); g.rect(L,T,pw,ph); g.clip();
+  var devRaw=0, devLin=0;
+  state.cases.forEach(function(c,idx){
+    if(!c.show) return;
+    var logPts=[], linPts=[];
+    for(var j=0;j<c.v.length;j++){
+      var y=sets[idx][j];
+      if(y===null||!isFinite(y)) continue;
+      if(showLog&&y>0) logPts.push([X(c.v[j]),Ylog(y)]);
+      if(showLin) linPts.push([X(c.v[j]),Ylin(y)]);
+    }
+    g.lineJoin='round'; g.lineCap='round';
+    if(showLog&&logPts.length>1){
+      g.strokeStyle=c.color; g.lineWidth=Math.max(1,state.lineW);
+      var cvLog=strokeSeries(g,logPts);
+      devRaw=Math.max(devRaw,devOf(logPts,cvLog,ph));
+    }
+    if(showLin&&linPts.length>1){
+      g.strokeStyle=c.color; g.lineWidth=Math.max(1.4,state.lineW*1.45);
+      var cvLin=strokeSeries(g,linPts);
+      devLin=Math.max(devLin,devOf(linPts,cvLin,ph));
+    }
+    if(!forExport&&state.hoverV!==null&&state.hoverMode===mode){
+      var best=-1,bd=Infinity;
+      for(var q=0;q<c.v.length;q++){ var dd=Math.abs(c.v[q]-state.hoverV); if(dd<bd){bd=dd;best=q;} }
+      if(best>=0){
+        var hy=sets[idx][best];
+        if(hy!==null&&hy>0&&showLog){
+          g.fillStyle=c.color; g.beginPath();
+          g.arc(X(c.v[best]),Ylog(hy),Math.max(2.5,state.lineW*1.4),0,Math.PI*2); g.fill();
+        }
+      }
+    }
+  });
+  g.restore();
+
+  /* legend (inside canvas) */
+  var ly=T+ph+tickH+xlabelH+Math.round(fs*0.15);
+  leg.rows.forEach(function(row){
+    var x=L+(pw-row.width)/2;
+    row.items.forEach(function(it){
+      var cy=ly+leg.rowH/2;
+      g.strokeStyle=it.e.color; g.lineWidth=it.e.w; g.lineCap='round';
+      g.beginPath(); g.moveTo(x,cy); g.lineTo(x+leg.sampleW,cy); g.stroke();
+      g.fillStyle='#374151'; g.font=legendFs+'px sans-serif';
+      g.textAlign='left'; g.textBaseline='middle';
+      g.fillText(it.e.label,x+leg.sampleW+6,cy);
+      x+=it.w+leg.gap;
+    });
+    ly+=leg.rowH;
+  });
+
+  state.layout[mode]={L:L,W:W,R:R,pw:pw,xmin:xmin,xmax:xmax};
+  if(state.smoothMethod==='line') state.devPct=0;
+  else if(!forExport) state.devPct=Math.max(state.devPct,devRaw,devLin);
+}
+function drawChart(mode){
+  var cv=$(mode==='raw'?'chartRaw':'chartNorm');
+  var w=clamp(parseNum($('imgW').value)||1080,200,8000);
+  var h=clamp(parseNum($('imgH').value)||800,200,8000);
+  var box=cv.getBoundingClientRect();
+  if(box.width<10) return;
+  /* 网页预览与导出图保持同一纵横比 */
+  cv.style.height=Math.round(box.width*h/w)+'px';
+  box=cv.getBoundingClientRect();
+  /* 内部渲染倍率至少 2×：线条边缘更细腻，且完全不改变数据 */
+  var dpr=Math.max(window.devicePixelRatio||1,2);
+  cv.width=Math.round(box.width*dpr); cv.height=Math.round(box.height*dpr);
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  renderPlot(g,box.width,box.height,mode,false);
+}
+function updateDevHint(){
+  var el=$('devHint'); if(!el) return;
+  if(state.smoothMethod==='line'){
+    el.textContent='折线：严格连接每个采样点，完全忠实原始数据。';
+    return;
+  }
+  var d=state.devPct;
+  var lv=d<0.15?'几乎不可见':(d<0.4?'轻微':(d<1?'可见':'较明显'));
+  el.textContent='当前最大偏离 '+d.toFixed(2)+'% 轴高（'+lv+'）· 平滑只改外观，参数表数值不受影响。';
+}
+function redraw(){
+  state.devPct=0;
+  drawChart('raw'); drawChart('norm');
+  updateDevHint();
+}
+function renderAll(){ compute(); renderCases(); renderParams(); redraw(); }
+
+/* ---------- exports ---------- */
+function download(blob,name){
+  var a=document.createElement('a'), url=URL.createObjectURL(blob);
+  a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },1200);
+}
+function paramCsv(set){
+  var lines=['参数,'+state.cases.map(function(c){return '"'+c.name.replace(/"/g,'""')+'"';}).join(',')];
+  state.rows.forEach(function(r){
+    lines.push('"'+r.label+'",'+rowValues(set,r).map(function(v){return v===null?'':sci(v,4);}).join(','));
+  });
+  return lines.join('\r\n');
+}
+function dataCsv(normalized){
+  var sets=chartData(normalized);
+  var n=Math.max.apply(null,state.cases.map(function(c){return c.v.length;}).concat([0]));
+  var head=['Vg'];
+  state.cases.forEach(function(c){ head.push('"'+c.name+'_V"','"'+c.name+'_I'+(normalized?'/WL':'')+'"'); });
+  var lines=[head.join(',')];
+  for(var r=0;r<n;r++){
+    var row=[];
+    state.cases.forEach(function(c,ci){
+      row.push(r<c.v.length?c.v[r].toFixed(4):'');
+      row.push(r<c.v.length&&sets[ci][r]!==null?sci(sets[ci][r],4):'');
+    });
+    lines.push(row.join(','));
+  }
+  return lines.join('\r\n');
+}
+function exportCSV(){
+  var out='# IV曲线分析结果\r\n# 温度:'+$('temp').value+'℃, Vds:'+$('vds').value+'V, 基准:'+state.cases[state.ref].name+'\r\n\r\n'+
+    '[未均一化 参数]\r\n'+paramCsv(state.results.raw)+'\r\n\r\n'+
+    '[均一化 参数]\r\n'+paramCsv(state.results.norm)+'\r\n\r\n'+
+    '[未均一化 数据]\r\n'+dataCsv(false)+'\r\n\r\n'+
+    '[均一化 数据]\r\n'+dataCsv(true)+'\r\n';
+  download(new Blob(['\ufeff'+out],{type:'text/csv;charset=utf-8'}),'IV分析结果.csv');
+}
+function exportJSON(){
+  var o={version:4, meta:{temp:$('temp').value,vds:$('vds').value,itarget:$('itarget').value,
+    ref:state.ref,axisMode:state.axisMode,lineW:state.lineW,showPoints:state.showPoints?1:0,
+    smoothMethod:state.smoothMethod,
+    feature:state.feature},
+    cases:state.cases.map(function(c){return {name:c.name,wl:c.wl,color:c.color,show:c.show,text:caseText(c),v:c.v,i:c.i};})};
+  download(new Blob([JSON.stringify(o)],{type:'application/json'}),'IV项目.json');
+}
+function exportPNG(mode,delay){
+  setTimeout(function(){
+    var w=clamp(parseNum($('imgW').value)||1080,200,8000);
+    var h=clamp(parseNum($('imgH').value)||800,200,8000);
+    /* 2× 超采样渲染后再缩到目标尺寸，等价于高质量抗锯齿，不影响任何数据 */
+    var ss=(w*h<=40e6)?2:1;
+    var cv=document.createElement('canvas'); cv.width=Math.round(w*ss); cv.height=Math.round(h*ss);
+    var g=cv.getContext('2d'); g.setTransform(ss,0,0,ss,0,0);
+    renderPlot(g,w,h,mode,true);
+    var out=cv;
+    if(ss>1){
+      out=document.createElement('canvas'); out.width=w; out.height=h;
+      var og=out.getContext('2d'); og.imageSmoothingEnabled=true; og.imageSmoothingQuality='high';
+      og.drawImage(cv,0,0,w,h);
+    }
+    var a=document.createElement('a');
+    a.href=out.toDataURL('image/png');
+    a.download='IV曲线_'+(mode==='raw'?'未均一化':'均一化')+'.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('已导出 '+w+'×'+h+' PNG'+(ss>1?'（2× 超采样抗锯齿）':'')+'，图例已并入图片');
+  },delay||0);
+}
+
+/* minimal ZIP writer + XLSX (zero dependency) */
+var CRC_TABLE=(function(){ var t=new Uint32Array(256);
+  for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; }
+  return t; })();
+function crc32(buf){ var c=0xFFFFFFFF; for(var i=0;i<buf.length;i++) c=CRC_TABLE[(c^buf[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(files){
+  var parts=[],central=[],offset=0,enc=new TextEncoder();
+  files.forEach(function(f){
+    var name=enc.encode(f.name),data=f.data,crc=crc32(data);
+    var lh=new Uint8Array(30+name.length),v=new DataView(lh.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true);
+    v.setUint16(8,0,true); v.setUint16(10,0,true); v.setUint16(12,0,true);
+    v.setUint32(14,crc,true); v.setUint32(18,data.length,true); v.setUint32(22,data.length,true);
+    v.setUint16(26,name.length,true); v.setUint16(28,0,true); lh.set(name,30);
+    parts.push(lh,data);
+    var ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true);
+    cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0,true);
+    cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true);
+    cv.setUint16(28,name.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true);
+    cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true);
+    ch.set(name,46); central.push(ch); offset+=lh.length+data.length;
+  });
+  var csize=central.reduce(function(a,b){return a+b.length;},0);
+  var eocd=new Uint8Array(22),ev=new DataView(eocd.buffer);
+  ev.setUint32(0,0x06054b50,true); ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true);
+  ev.setUint32(12,csize,true); ev.setUint32(16,offset,true);
+  return new Blob(parts.concat(central,[eocd]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function cellXml(ref,val){
+  if(val===null||val===undefined||val===''||(typeof val==='number'&&!isFinite(val))) return '<c r="'+ref+'"/>';
+  if(typeof val==='number') return '<c r="'+ref+'"><v>'+val+'</v></c>';
+  return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEsc(val)+'</t></is></c>';
+}
+function colName(n){ var s=''; n++; while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
+function colIndex(s){ var n=0; for(var i=0;i<s.length;i++) n=n*26+(s.charCodeAt(i)-64); return n-1; }
+function sheetXml(matrix,withDrawing){
+  var rows=matrix.map(function(row,r){
+    return '<row r="'+(r+1)+'">'+row.map(function(v,c){return cellXml(colName(c)+(r+1),v);}).join('')+'</row>';
+  }).join('');
+  var cols=matrix.reduce(function(m,r){return Math.max(m,r.length);},0);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'+
+    (withDrawing?' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"':'')+
+    '><dimension ref="A1:'+
+    colName(cols-1)+Math.max(1,matrix.length)+'"/><sheetData>'+rows+'</sheetData>'+
+    (withDrawing?'<drawing r:id="rId1"/>':'')+'</worksheet>';
+}
+/* 把图表渲染成 PNG 字节，供内嵌进 Excel 使用（2× 超采样，观感与网页一致） */
+function b64Bytes(b64){
+  var bin=atob(b64), n=bin.length, u=new Uint8Array(n);
+  for(var i=0;i<n;i++) u[i]=bin.charCodeAt(i);
+  return u;
+}
+function chartPng(mode){
+  var w=clamp(parseNum($('imgW').value)||1080,200,8000);
+  var h=clamp(parseNum($('imgH').value)||800,200,8000);
+  var maxW=1400;                       /* 内嵌图不必超大，控制 xlsx 体积 */
+  if(w>maxW){ h=Math.round(h*maxW/w); w=maxW; }
+  var ss=(w*h<=40e6)?2:1;
+  var cv=document.createElement('canvas'); cv.width=Math.round(w*ss); cv.height=Math.round(h*ss);
+  var g=cv.getContext('2d'); g.setTransform(ss,0,0,ss,0,0);
+  renderPlot(g,w,h,mode,true);
+  var out=cv;
+  if(ss>1){
+    out=document.createElement('canvas'); out.width=w; out.height=h;
+    var og=out.getContext('2d'); og.imageSmoothingEnabled=true; og.imageSmoothingQuality='high';
+    og.drawImage(cv,0,0,w,h);
+  }
+  return {data:b64Bytes(out.toDataURL('image/png').split(',')[1]), w:w, h:h};
+}
+/* 生成 drawing XML：把图片锚定到指定单元格（col/row 从 0 起） */
+function drawingXml(imgs,startCol,startRow,name){
+  var EMU=9525, col=startCol||0, row=startRow||0, anchors='';
+  imgs.forEach(function(im,i){
+    var cx=Math.round(im.w*EMU), cy=Math.round(im.h*EMU), rid='rId'+(i+1), pid=2+i;
+    anchors+='<xdr:oneCellAnchor><xdr:from><xdr:col>'+col+'</xdr:col><xdr:colOff>0</xdr:colOff>'+
+      '<xdr:row>'+row+'</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'+
+      '<xdr:ext cx="'+cx+'" cy="'+cy+'"/>'+
+      '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+pid+'" name="'+xmlEsc(name||('IV 曲线 '+(i+1)))+'"/>'+
+      '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'+
+      '<xdr:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'+
+      '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>'+
+      '<xdr:clientData/></xdr:oneCellAnchor>';
+    row+=Math.ceil(im.h/20)+2;         /* 默认行高 20px，留 2 行间隙 */
+  });
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '+
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '+
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+anchors+'</xdr:wsDr>';
+}
+function exportXLSX(){
+  var enc=new TextEncoder();
+  function file(n,s){ return {name:n,data:enc.encode(s)}; }
+  function bin(n,data){ return {name:n,data:data}; }
+  function paramMatrix(set,label){
+    var m=[[label],['参数'].concat(state.cases.map(function(c){return c.name;}))];
+    state.rows.forEach(function(r){ m.push([r.label].concat(rowValues(set,r).map(function(v){
+      return v===null?null:(typeof v==='number'?+v.toPrecision(12):v); }))); });
+    return m;
+  }
+  function dataMatrix(normalized){
+    var sets=chartData(normalized), head=['Vg'];
+    state.cases.forEach(function(c){head.push(c.name+'_V',c.name+'_I'+(normalized?'/WL':''));});
+    var m=[head];
+    var n=Math.max.apply(null,state.cases.map(function(c){return c.v.length;}).concat([0]));
+    for(var r=0;r<n;r++){
+      var row=[];
+      state.cases.forEach(function(c,ci){
+        row.push(r<c.v.length?+c.v[r].toFixed(6):null);
+        row.push(r<c.v.length&&sets[ci][r]!==null?+sets[ci][r].toPrecision(12):null);
+      }); m.push(row);
+    }
+    return m;
+  }
+  var sm1=paramMatrix(state.results.raw,'未均一化参数 (温度'+$('temp').value+'℃, Vds='+$('vds').value+'V)');
+  var sm2=paramMatrix(state.results.norm,'均一化参数 I/(W/L)');
+  /* 可选：把曲线图分别插到各自参数表右侧（不单独占一张 sheet） */
+  var imgs=[];
+  if(!$('xlsImg')||$('xlsImg').checked){
+    try{ imgs=[chartPng('raw'),chartPng('norm')]; }
+    catch(err){ imgs=[]; console.warn('图表内嵌失败，已跳过：',err); }
+  }
+  /* 图片放在表格右侧留一列空位，并与表头行对齐 */
+  function imgCol(m){ return m.reduce(function(a,r){return Math.max(a,r.length);},0)+1; }
+  var files=[
+    file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Default Extension="png" ContentType="image/png"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+      '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+      '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+      '<Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+      '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'+
+      '<Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>'),
+    file('_rels/.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    file('xl/workbook.xml','<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
+      '<sheet name="未均一化参数" sheetId="1" r:id="rId1"/><sheet name="均一化参数" sheetId="2" r:id="rId2"/>'+
+      '<sheet name="未均一化数据" sheetId="3" r:id="rId3"/><sheet name="均一化数据" sheetId="4" r:id="rId4"/></sheets></workbook>'),
+    file('xl/_rels/workbook.xml.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'+
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'+
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'+
+      '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/></Relationships>'),
+    file('xl/worksheets/sheet1.xml',sheetXml(sm1,imgs.length>0)),
+    file('xl/worksheets/sheet2.xml',sheetXml(sm2,imgs.length>1)),
+    file('xl/worksheets/sheet3.xml',sheetXml(dataMatrix(false))),
+    file('xl/worksheets/sheet4.xml',sheetXml(dataMatrix(true)))
+  ];
+  if(imgs.length){
+    /* 两张参数表各自一份 drawing + 关系，图片锚在各自表格右侧 */
+    [['raw',sm1,1],['norm',sm2,2]].forEach(function(it){
+      var idx=it[2], im=imgs[idx-1];
+      if(!im) return;
+      files.push(file('xl/worksheets/_rels/sheet'+idx+'.xml.rels',
+        '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" '+
+        'Target="../drawings/drawing'+idx+'.xml"/></Relationships>'));
+      files.push(file('xl/drawings/drawing'+idx+'.xml',
+        drawingXml([im],imgCol(it[1]),0,it[0]==='raw'?'未均一化 IV 曲线':'均一化 IV 曲线')));
+      files.push(file('xl/drawings/_rels/drawing'+idx+'.xml.rels',
+        '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '+
+        'Target="../media/image'+idx+'.png"/></Relationships>'));
+      files.push(bin('xl/media/image'+idx+'.png',im.data));
+    });
+  }
+  download(zipStore(files),'IV分析结果.xlsx');
+  toast(imgs.length?'已导出 Excel（图片已插入两张参数表右侧）':'已导出 Excel（未内嵌图片）');
+}
+
+/* ---------- 导入模板（零依赖生成 xlsx，结构与本工具的识别规则一致） ---------- */
+function xlsxBlob(sheets){
+  var enc=new TextEncoder();
+  function file(n,s){ return {name:n,data:enc.encode(s)}; }
+  var overrides=sheets.map(function(s,i){
+    return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" '+
+           'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+  }).join('');
+  var sheetTags=sheets.map(function(s,i){
+    return '<sheet name="'+xmlEsc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';
+  }).join('');
+  var relTags=sheets.map(function(s,i){
+    return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '+
+           'Target="worksheets/sheet'+(i+1)+'.xml"/>';
+  }).join('');
+  var files=[
+    file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      overrides+'</Types>'),
+    file('_rels/.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    file('xl/workbook.xml','<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheetTags+'</sheets></workbook>'),
+    file('xl/_rels/workbook.xml.rels','<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      relTags+'</Relationships>')
+  ];
+  sheets.forEach(function(s,i){ files.push(file('xl/worksheets/sheet'+(i+1)+'.xml',sheetXml(s.matrix))); });
+  return zipStore(files);
+}
+function downloadTemplate(){
+  var groups=6;                                   /* 预置 6 组，不够就向右继续复制，导入不限数量 */
+  var head=[], r;
+  for(r=0;r<groups;r++) head.push('电压','Case'+(r+1),'');
+  var rows=[head];
+  for(r=0;r<60;r++) rows.push([]);               /* 预留 60 行填写空间 */
+  var note=[
+    ['IV 曲线分析工具 · 导入模板说明'],
+    [''],
+    ['1. 每组固定 3 列：第 1 列「电压」(V)；第 2 列 Case 名称（会作为曲线图例名）；第 3 列留空作间隔。'],
+    ['2. 第 1 行写表头，从第 2 行开始填数值；电压单位 V，电流单位 A（可写 3.4E-04 这种科学计数法）。'],
+    ['3. Case 数量不限：向右按「电压 / 名称 / 空列」继续追加即可；空列、空组、无效行会被自动跳过。'],
+    ['4. 每组电压范围与步进可以不同，工具按电压值就近取值，不依赖行号。'],
+    ['5. 填完保存，点工具工具栏里的「导入 Excel」即可。'],
+    ['6. 导入后每个 Case 的 W/L 在左侧「Case 数据输入」展开区填写（默认 3000/4.5），也可直接在右侧参数表的 W/L 行修改；均一化即 I/(W/L)。'],
+    ['7. 本模板可以直接在 Excel 里增删列，只要保持「电压列 + 紧跟其后的 Case 名称列」这个配对关系。']
+  ];
+  download(xlsxBlob([{name:'导入模板',matrix:rows},{name:'说明',matrix:note}]),'IV导入模板.xlsx');
+  toast('已下载导入模板（预置 6 组，可自行增删 Case）');
+}
+function xmlNodes(node,name){
+  var a=node.getElementsByTagNameNS('*',name);
+  if(!a||!a.length) a=node.getElementsByTagName(name);
+  return a||[];
+}
+function inflateRaw(data){
+  if(typeof DecompressionStream==='undefined') return Promise.reject(new Error('浏览器不支持解压，请用新版 Edge/Chrome 打开'));
+  var ds=new DecompressionStream('deflate-raw');
+  return new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer().then(function(ab){ return new Uint8Array(ab); });
+}
+function unzip(buf){
+  var dv=new DataView(buf), u8=new Uint8Array(buf), dec=new TextDecoder(), files={};
+  var pos=-1, low=Math.max(0,buf.byteLength-66000);
+  for(var p=buf.byteLength-22;p>=low;p--){ if(dv.getUint32(p,true)===0x06054b50){ pos=p; break; } }
+  if(pos<0) throw new Error('不是有效的 xlsx（找不到 ZIP 目录）');
+  var count=dv.getUint16(pos+10,true), off=dv.getUint32(pos+16,true), jobs=[];
+  for(var k=0;k<count;k++){
+    if(dv.getUint32(off,true)!==0x02014b50) break;
+    var method=dv.getUint16(off+10,true), csize=dv.getUint32(off+20,true);
+    var nlen=dv.getUint16(off+28,true), elen=dv.getUint16(off+30,true), clen=dv.getUint16(off+32,true);
+    var lho=dv.getUint32(off+42,true);
+    var name=dec.decode(u8.subarray(off+46,off+46+nlen));
+    var lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true);
+    var dataOff=lho+30+lnlen+lelen;
+    var raw=u8.subarray(dataOff,dataOff+csize);
+    if(method===0) files[name]=raw;
+    else (function(nm){ jobs.push(inflateRaw(raw).then(function(arr){ files[nm]=arr; })); })(name);
+    off+=46+nlen+elen+clen;
+  }
+  return Promise.all(jobs).then(function(){ return files; });
+}
+function sharedStrings(text){
+  if(!text) return [];
+  var doc=new DOMParser().parseFromString(text,'application/xml');
+  var sis=xmlNodes(doc,'si'), out=[];
+  for(var i=0;i<sis.length;i++){
+    var ts=xmlNodes(sis[i],'t'), s='';
+    for(var j=0;j<ts.length;j++) s+=ts[j].textContent;
+    out.push(s);
+  }
+  return out;
+}
+function sheetMatrix(text,shared){
+  var doc=new DOMParser().parseFromString(text,'application/xml');
+  var rows=xmlNodes(doc,'row'), m=[];
+  for(var r=0;r<rows.length;r++){
+    var rn=parseInt(rows[r].getAttribute('r'),10)-1;
+    if(!isFinite(rn)||rn<0) continue;
+    if(!m[rn]) m[rn]=[];
+    var cells=xmlNodes(rows[r],'c');
+    for(var c=0;c<cells.length;c++){
+      var ref=cells[c].getAttribute('r')||'';
+      var col=colIndex((ref.match(/^[A-Z]+/)||['A'])[0]);
+      var t=cells[c].getAttribute('t'), val=null;
+      if(t==='inlineStr'){
+        var is=xmlNodes(cells[c],'is')[0];
+        val=is?is.textContent:'';
+      }else{
+        var ve=xmlNodes(cells[c],'v')[0];
+        var raw=ve?ve.textContent:'';
+        if(t==='s') val=shared[parseInt(raw,10)]||'';
+        else if(t==='str'||t==='e') val=raw;
+        else if(raw!==''){ var nv=Number(raw); val=isFinite(nv)?nv:raw; }
+      }
+      m[rn][col]=val;
+    }
+  }
+  return m;
+}
+function detectCases(matrix){
+  var head=matrix[0]||[], pairs=[];
+  for(var c=0;c<head.length;c++){
+    var h=head[c];
+    var isVolt=(h===undefined||h===null||h===''||(typeof h==='string'&&/电压|^Vg$/i.test(h.trim())));
+    if(!isVolt) continue;
+    var nc=c+1, nm=head[nc];
+    if(typeof nm!=='string'||!nm.trim()||/^(电压|Vg)$/i.test(nm.trim())) continue;
+    var v=[], cur=[];
+    for(var r=1;r<matrix.length;r++){
+      var row=matrix[r]||[], a=Number(row[c]), b=Number(row[nc]);
+      if(row[c]!==undefined&&row[c]!==null&&row[c]!==''&&row[nc]!==undefined&&row[nc]!==null&&row[nc]!==''&&isFinite(a)&&isFinite(b)){
+        v.push(a); cur.push(b);
+      }
+    }
+    if(v.length>=2) pairs.push({name:nm.trim(),v:v,i:cur});
+  }
+  return pairs;
+}
+function importExcel(file){
+  file.arrayBuffer().then(function(ab){ return unzip(ab); }).then(function(files){
+    var wbx=files['xl/workbook.xml'];
+    if(!wbx) throw new Error('xlsx 缺少 workbook.xml');
+    var wdoc=new DOMParser().parseFromString(new TextDecoder().decode(wbx),'application/xml');
+    var sheets=xmlNodes(wdoc,'sheet');
+    var rels={};
+    if(files['xl/_rels/workbook.xml.rels']){
+      var rdoc=new DOMParser().parseFromString(new TextDecoder().decode(files['xl/_rels/workbook.xml.rels']),'application/xml');
+      var rs=xmlNodes(rdoc,'Relationship');
+      for(var i=0;i<rs.length;i++) rels[rs[i].getAttribute('Id')]=rs[i].getAttribute('Target');
+    }
+    var shared=sharedStrings(files['xl/sharedStrings.xml']?new TextDecoder().decode(files['xl/sharedStrings.xml']):null);
+    var active=0, views=xmlNodes(wdoc,'workbookView');
+    if(views.length&&views[0].getAttribute('activeTab')) active=parseInt(views[0].getAttribute('activeTab'),10)||0;
+    var targets=[];
+    for(var s=0;s<sheets.length;s++){
+      var rid=sheets[s].getAttribute('r:id')||sheets[s].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+      var t=rels[rid]||('worksheets/sheet'+(s+1)+'.xml');
+      t=t.replace(/^\//,'');
+      if(t.indexOf('xl/')!==0) t='xl/'+t;
+      targets.push(t);
+    }
+    function loadSheet(idx){
+      var key=targets[idx];
+      if(!files[key]) return Promise.resolve([]);
+      return Promise.resolve(detectCases(sheetMatrix(new TextDecoder().decode(files[key]),shared)));
+    }
+    var order=[active];
+    for(var q=0;q<targets.length;q++) if(q!==active) order.push(q);
+    function tryNext(n){
+      if(n>=order.length) return Promise.resolve([]);
+      return loadSheet(order[n]).then(function(pairs){ return pairs.length?pairs:tryNext(n+1); });
+    }
+    return tryNext(0);
+  }).then(function(pairs){
+    if(!pairs.length) throw new Error('未在 Excel 中识别到“电压列 + 电流列”的数据组');
+    state.cases=pairs.map(function(p,i){
+      var c=newCase(p.name,p.v,p.i);
+      c.color=COLORS[i%COLORS.length];
+      c.text=caseText(c);
+      return c;
+    });
+    state.ref=0; state.hoverV=null; renderAll();
+    toast('已导入 '+pairs.length+' 个 Case（'+pairs[0].v.length+' 点）');
+  }).catch(function(e){ alert('导入 Excel 失败：'+(e.message||e)); });
+}
+
+/* ---------- 出厂默认数据：源数据_1.xlsx（点“恢复初始”即回到这份数据） ---------- */
+var DEFAULT_DATA=[{n:'常温-T0',v0:-25,dv:0.5,i:[1.5e-09,1.4e-09,1.3e-09,1.2e-09,1.1e-09,1e-09,9.6e-10,8.9e-10,8.3e-10,7.7e-10,7.3e-10,6.8e-10,6.4e-10,6.1e-10,5.7e-10,5.4e-10,5.1e-10,4.9e-10,4.7e-10,4.5e-10,4.2e-10,4e-10,3.8e-10,3.6e-10,3.4e-10,3.3e-10,3.1e-10,3e-10,2.8e-10,2.7e-10,2.7e-10,2.7e-10,2.7e-10,2.8e-10,3e-10,3.4e-10,4e-10,4.9e-10,6.2e-10,8e-10,1.1e-09,1.5e-09,2.1e-09,3e-09,4.4e-09,6.6e-09,1e-08,1.7e-08,2.8e-08,4.9e-08,8.6e-08,1.6e-07,2.9e-07,5.1e-07,8.8e-07,1.5e-06,2.3e-06,3.4e-06,5e-06,6.9e-06,9.2e-06,1.2e-05,1.5e-05,1.9e-05,2.4e-05,2.9e-05,3.4e-05,4.1e-05,4.7e-05,5.5e-05,6.3e-05,7.2e-05,8.2e-05,9.2e-05,0.0001,0.00011,0.00013,0.00014,0.00015,0.00016,0.00018,0.00019,0.00021,0.00022,0.00024,0.00026,0.00027,0.00029,0.00031,0.00032,0.00034,0.00036,0.00038,0.0004,0.00041,0.00043,0.00045,0.00047,0.00049,0.00051,0.00053,0.00055,0.00057,0.0006,0.00062,0.00064,0.00066,0.00069,0.00071,0.00073,0.00077]},{n:'PBTS-T3600',v0:-25,dv:0.5,i:[2e-09,1.7e-09,1.5e-09,1.4e-09,1.2e-09,1.1e-09,1e-09,9.1e-10,8.2e-10,7.5e-10,6.8e-10,6.2e-10,5.7e-10,5.2e-10,4.8e-10,4.4e-10,4e-10,3.7e-10,3.4e-10,3.1e-10,2.9e-10,2.6e-10,2.4e-10,2.2e-10,2.1e-10,1.9e-10,1.8e-10,1.7e-10,1.6e-10,1.5e-10,1.4e-10,1.3e-10,1.3e-10,1.3e-10,1.3e-10,1.4e-10,1.5e-10,1.7e-10,2e-10,2.3e-10,2.7e-10,3.3e-10,4e-10,4.9e-10,6.1e-10,7.7e-10,9.8e-10,1.3e-09,1.6e-09,2.2e-09,2.9e-09,4e-09,5.5e-09,7.8e-09,1.1e-08,1.7e-08,2.6e-08,4.1e-08,6.6e-08,1.1e-07,1.9e-07,3.2e-07,5.4e-07,9e-07,1.5e-06,2.3e-06,3.5e-06,5e-06,7.1e-06,9.7e-06,1.3e-05,1.7e-05,2.1e-05,2.7e-05,3.3e-05,3.9e-05,4.7e-05,5.6e-05,6.5e-05,7.5e-05,8.7e-05,9.9e-05,0.00011,0.00013,0.00014,0.00016,0.00017,0.00019,0.00021,0.00023,0.00025,0.00027,0.00029,0.00031,0.00033,0.00035,0.00038,0.0004,0.00042,0.00045,0.00047,0.0005,0.00052,0.00055,0.00058,0.00061,0.00063,0.00066,0.00069,0.00072,0.00075]}];
+
+function restoreInitial(silent){
+  state.cases=DEFAULT_DATA.map(function(d,i){
+    var v=[];
+    if(d.v) v=d.v.slice();
+    else for(var k=0;k<d.i.length;k++) v.push(+(d.v0+k*d.dv).toFixed(4));
+    var c=newCase(d.n,v,d.i.slice());
+    c.color=COLORS[i%COLORS.length];
+    c.text=caseText(c);
+    return c;
+  });
+  state.ref=0; state.hoverV=null; state.showPoints=false;
+  var cb=$('showPoints'); if(cb){ cb.checked=false; }
+  var fr=$('featRow'); if(fr){ fr.style.display='none'; }
+  renderAll(); if(!silent) toast('已恢复初始数据 · 源数据_1.xlsx');
+}
+
+/* ---------- events ---------- */
+$('btnRestore').onclick=function(){ if(!confirm('恢复初始会覆盖当前所有 Case 数据，继续？')) return; restoreInitial(); };
+$('btnImportXlsx').onclick=function(){ $('fileXlsx').click(); };
+$('fileXlsx').onchange=function(){ if(this.files[0]) importExcel(this.files[0]); this.value=''; };
+$('btnAddCase').onclick=function(){ var c=newCase('Case'+(state.cases.length+1),[],[]); c.expanded=true; state.cases.push(c); renderAll(); };
+$('btnAddCase2').onclick=function(){ $('btnAddCase').onclick(); };
+$('btnClear').onclick=function(){
+  if(!confirm('确定清空所有 Case 数据？')) return;
+  var c=newCase('Case1',[],[]); c.expanded=true; state.cases=[c]; state.ref=0;
+  state.results=null; state.hoverV=null; renderAll();
+};
+$('btnCsv').onclick=function(){ if(!state.results) return alert('请先输入数据'); exportCSV(); };
+$('btnJson').onclick=function(){ if(!state.results) return alert('请先输入数据'); exportJSON(); };
+$('btnTpl').onclick=downloadTemplate;
+$('btnXlsx').onclick=function(){ if(!state.results) return alert('请先输入数据'); exportXLSX(); };
+$('btnPng').onclick=function(){
+  if(!state.results) return alert('请先输入数据');
+  var m=$('pngMode')?$('pngMode').value:'both';
+  if(m==='both'){ exportPNG('raw',0); exportPNG('norm',500); } else exportPNG(m,0);
+};
+Array.prototype.forEach.call(document.querySelectorAll('.dl'),function(btn){
+  btn.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation();
+    if(!state.results) return alert('请先输入数据'); exportPNG(btn.dataset.mode,0); };
+});
+Array.prototype.forEach.call(document.querySelectorAll('input[name=axisMode]'),function(rb){
+  rb.onchange=function(){ if(!rb.checked) return; state.axisMode=rb.value; state.hoverV=null; redraw(); };
+});
+$('lineW').oninput=function(){ state.lineW=parseFloat(this.value)||2;
+  $('lineWVal').textContent=state.lineW.toFixed(1)+' px'; redraw(); };
+/* ---------- 未均一化 / 均一化 成组折叠 ----------
+   事件只绑在 .groupbar 上：点标题文字或点右侧按钮都会冒泡到这一层触发一次。
+   按钮不单独绑，避免像早前 Case 折叠那样被触发两次互相抵消。 */
+var GROUP_KEYS={raw:'grpRaw',norm:'grpNorm'};
+var groupCollapsed={raw:false,norm:true};
+function setGroupCollapsed(key,val){
+  var sec=$(GROUP_KEYS[key]); if(!sec) return;
+  groupCollapsed[key]=val;
+  if(val) sec.classList.add('collapsed'); else sec.classList.remove('collapsed');
+  var btn=sec.querySelector('.gbtn'); if(btn) btn.textContent=val?'展开':'折叠';
+  if(!val) redraw();          /* 展开后画布才有尺寸，需要重绘 */
+}
+Object.keys(GROUP_KEYS).forEach(function(key){
+  var sec=$(GROUP_KEYS[key]); if(!sec) return;
+  groupCollapsed[key]=sec.classList.contains('collapsed');
+  var b=sec.querySelector('.gbtn'); if(b) b.textContent=groupCollapsed[key]?'展开':'折叠';
+  var bar=sec.querySelector('.groupbar');
+  if(bar) bar.onclick=function(){ setGroupCollapsed(key,!groupCollapsed[key]); };
+});
+/* 平滑开关：只有「SG 去噪 + Catmull-Rom」一种方案对外暴露。
+   sampleSeries() 里仍保留 pchip / cr / chaikin / sg 四种实现与注释，
+   需要换方案时改这一处即可（UI 不必动）。 */
+$('smoothToggle').onchange=function(){
+  state.smoothMethod=this.checked?'sgcr':'line';
+  state.hoverV=null; redraw();
+};
+$('showPoints').onchange=function(){
+  state.showPoints=this.checked;
+  $('featRow').style.display=this.checked?'':'none';
+  redraw();
+};
+$('featList').onchange=function(){ renderAll(); };
+['temp','vds','itarget'].forEach(function(id){ $(id).onchange=function(){ renderAll(); }; });
+['imgW','imgH','xmin','xmax','xstep','ymin','ymax','ystep','rmin','rmax','rstep'].forEach(function(id){
+  $(id).onchange=function(){ updateImgHint(); redraw(); };
+});
+function updateImgHint(){
+  var w=parseNum($('imgW').value)||1080, h=parseNum($('imgH').value)||800;
+  $('imgSizeHint').textContent='当前导出尺寸：'+w+' × '+h+' px（网页预览与导出图同比例）';
+}
+function hoverHandler(id,mode){
+  $(id).onmousemove=function(e){
+    if(!state.cases.length) return;
+    var lay=state.layout[mode]; if(!lay) return;
+    var box=this.getBoundingClientRect(), x=e.clientX-box.left;
+    if(x<lay.L||x>box.width-lay.R){ state.hoverV=null; $('tip').style.display='none'; redraw(); return; }
+    var sets=chartData(mode==='norm');
+    var vv=lay.xmin+(x-lay.L)/lay.pw*(lay.xmax-lay.xmin);
+    state.hoverV=vv; state.hoverMode=mode; redraw();
+    var html='<b>Vg = '+vv.toFixed(2)+' V</b>';
+    state.cases.forEach(function(c,i){
+      if(!c.show) return;
+      var best=-1,bd=Infinity;
+      for(var k=0;k<c.v.length;k++){ var d=Math.abs(c.v[k]-vv); if(d<bd){bd=d;best=k;} }
+      var y=(best>=0&&sets[i][best]!==null)?sets[i][best]:null;
+      html+='<br><span style="color:'+c.color+'">●</span> '+escapeHtml(c.name)+': '+
+        (y===null?'—':sci(y,3)+(mode==='norm'?' /W/L':' A'));
+    });
+    var tip=$('tip'); tip.innerHTML=html; tip.style.display='block';
+    tip.style.left=Math.min(e.clientX+14,window.innerWidth-235)+'px';
+    tip.style.top=Math.min(e.clientY+14,window.innerHeight-170)+'px';
+  };
+  $(id).onmouseleave=function(){ state.hoverV=null; $('tip').style.display='none'; redraw(); };
+}
+hoverHandler('chartRaw','raw'); hoverHandler('chartNorm','norm');
+window.addEventListener('resize',function(){ redraw(); });
+
+/* boot */
+restoreInitial(true);
+updateImgHint();
+})();
+</script>
+</body>
+</html>
