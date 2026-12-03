@@ -1,7 +1,7 @@
 /*!
  * @name 推荐音源聚合包
- * @description 洛雪音乐 A+B 级 8 音源合并，按质量评分顺序自动回退
- * @version 1.0.0
+ * @description 洛雪音乐 A+B 级 8 音源合并，按评分顺序自动回退；已屏蔽酷我平台
+ * @version 1.1.0
  * @author WorkBuddy
  * @homepage https://github.com/pdone/lx-music-source
  * @tx_cookie null
@@ -17,54 +17,61 @@
   }
 
   const EVENT_NAMES = realLx.EVENT_NAMES
-  const ALLOWED_KEYS = ['kw', 'kg', 'tx', 'wy', 'mg', 'local']
+  const ALLOWED_KEYS = ['kg', 'tx', 'wy', 'mg', 'local']
   const requestHandlers = []
   const mergedSources = {}
 
-  // 代理 lx：拦截 on/send，其余属性（request/utils/env/version/currentScriptInfo）透传
-  const proxyLx = Object.create(realLx)
-  proxyLx.on = function (event, handler) {
-    if (event === EVENT_NAMES.request) {
-      requestHandlers.push(handler)
-      return function () {}
-    }
-    return realLx.on(event, handler)
-  }
-  proxyLx.send = function (event, data) {
-    if (event === EVENT_NAMES.inited) {
-      if (data && data.sources) {
-        for (const key of Object.keys(data.sources)) {
-          if (!ALLOWED_KEYS.includes(key)) continue
-          const src = data.sources[key]
-          if (!src) continue
-          if (!mergedSources[key]) {
-            mergedSources[key] = {
-              name: src.name,
-              type: src.type || 'music',
-              actions: Array.isArray(src.actions) ? src.actions.slice() : ['musicUrl'],
-              qualitys: Array.isArray(src.qualitys) ? src.qualitys.slice() : []
-            }
-          } else {
-            const cur = mergedSources[key]
-            if (Array.isArray(src.qualitys)) {
-              for (const q of src.qualitys) if (!cur.qualitys.includes(q)) cur.qualitys.push(q)
-            }
-            if (Array.isArray(src.actions)) {
-              for (const a of src.actions) if (!cur.actions.includes(a)) cur.actions.push(a)
+  // 局部代理：子脚本源码中的 globalThis.lx 已在生成时替换为 __lxProxy。
+  // 不修改 globalThis.lx 本身，兼容移动端将 lx 属性设为只读的环境。
+  const __lxProxy = {
+    EVENT_NAMES: realLx.EVENT_NAMES,
+    request: realLx.request,
+    utils: realLx.utils,
+    env: realLx.env,
+    version: realLx.version,
+    currentScriptInfo: realLx.currentScriptInfo,
+    on: function (event, handler) {
+      if (event === EVENT_NAMES.request) {
+        requestHandlers.push(handler)
+        return function () {}
+      }
+      return realLx.on(event, handler)
+    },
+    send: function (event, data) {
+      if (event === EVENT_NAMES.inited) {
+        if (data && data.sources) {
+          for (const key of Object.keys(data.sources)) {
+            if (!ALLOWED_KEYS.includes(key)) continue
+            const src = data.sources[key]
+            if (!src) continue
+            if (!mergedSources[key]) {
+              mergedSources[key] = {
+                name: src.name,
+                type: src.type || 'music',
+                actions: Array.isArray(src.actions) ? src.actions.slice() : ['musicUrl'],
+                qualitys: Array.isArray(src.qualitys) ? src.qualitys.slice() : []
+              }
+            } else {
+              const cur = mergedSources[key]
+              if (Array.isArray(src.qualitys)) {
+                for (const q of src.qualitys) if (!cur.qualitys.includes(q)) cur.qualitys.push(q)
+              }
+              if (Array.isArray(src.actions)) {
+                for (const a of src.actions) if (!cur.actions.includes(a)) cur.actions.push(a)
+              }
             }
           }
         }
+        return
       }
-      return
+      // 子源的更新弹窗等非关键事件不转发，避免多源重复提示
     }
-    // 子源的更新弹窗等非关键事件不转发，避免多源重复提示
   }
 
-  globalThis.lx = proxyLx
-  try {
-    
+  // ===== 以下为各音源脚本，按评分顺序加载 =====
+  
     // ========== SOURCE: 1 星澜 StellarWave (92) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name 星澜聚合音源 (StellarWave)
  * @description 星澜 v4.0.2 与墨澜 v2.3.6 融合版：落月 QQ 主线路 + 云记（海堂）/HYWmusic/星海/念心等备用后端，支持母带/全景声/汽水音乐
@@ -93,7 +100,7 @@
  *     · 酷我：高音质走流媒体直链，普通音质跳过流媒体直链
  */
 
-const { EVENT_NAMES, request, on, send, utils, env, version, currentScriptInfo } = globalThis.lx
+const { EVENT_NAMES, request, on, send, utils, env, version, currentScriptInfo } = __lxProxy
 
 // ==================== URL 解码函数 ====================
 const _u = (str) => str.split('').map(c => String.fromCharCode(c.charCodeAt(0) + 5)).join('');
@@ -158,8 +165,8 @@ const parseBody = (body) => {
   if (typeof body === 'string') return tryJson(body)
   if (isBufferLike(body)) {
     try {
-      const text = globalThis.lx?.utils?.buffer?.bufToString
-        ? globalThis.lx.utils.buffer.bufToString(body, 'utf-8')
+      const text = __lxProxy?.utils?.buffer?.bufToString
+        ? __lxProxy.utils.buffer.bufToString(body, 'utf-8')
         : (typeof Buffer !== 'undefined' ? Buffer.from(body).toString('utf-8') : String(body))
       return tryJson(text)
     } catch (e) {
@@ -1711,9 +1718,9 @@ console.log('[星澜] 缓存 ' + (CACHE_TTL / 60000) + ' 分钟 | 限流 ' + RAT
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 2 杰翔聚合音源 (90) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name 杰翔聚合音源
  * @description 全平台支持flac，wy，qq，kw，kg支持母带
@@ -1728,7 +1735,7 @@ console.log('[星澜] 缓存 ' + (CACHE_TTL / 60000) + ' 分钟 | 限流 ' + RAT
  */
 
 
-const { EVENT_NAMES, request, on, send, utils, env, version, currentScriptInfo } = globalThis.lx
+const { EVENT_NAMES, request, on, send, utils, env, version, currentScriptInfo } = __lxProxy
 
 // ==================== 解析头部注解 ====================
 
@@ -3886,9 +3893,9 @@ console.log('[咪咕音乐] 后端数: ' + MG_BACKENDS.length)
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 3 全豆要聚合音源 (86) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name 全豆要[聚合音源]
  * @description 迭代9.3版本，聚合 星海/溯音/念心/长青/歌一刀专属汽水音乐，多链路自动回退
@@ -4004,7 +4011,7 @@ const QUALITY_PRIORITY = ["flac24bit", "flac", "320k", "192k", "128k"];
 // URL缓存（简单的Map，按写入顺序淘汰最早条目）
 const urlCache = new Map();
 
-const { EVENT_NAMES, request, on, send } = globalThis.lx;
+const { EVENT_NAMES, request, on, send } = __lxProxy;
 
 // --- 辅助函数 ---
 
@@ -4723,9 +4730,9 @@ console.log("全豆要聚合音源 v9.3 已加载");
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 4 轻量音源 (84) ==========
-    (function(){
+    ;(function(){
 /**
  * @name 轻量音源（四平台多源并行）
  * @description QQ/网易/酷狗/酷我多线路并发取链，谁先通过音频头校验用谁；含超时取消与冷却。
@@ -4735,7 +4742,7 @@ console.log("全豆要聚合音源 v9.3 已加载");
  */
 (function () {
   'use strict';
-  var lx = globalThis.lx;
+  var lx = __lxProxy;
   if (!lx || !lx.request || !lx.on || !lx.send) throw new Error('播放器未提供 LX 音源接口');
 
   // 当前默认只显示 QQ/网易，并关闭跨平台换歌。
@@ -5206,9 +5213,9 @@ console.log("全豆要聚合音源 v9.3 已加载");
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 5 星海音乐源 (78) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name         星海音乐源
  * @description  GDAPI | 聚合 | ChKSz API | 全平台支持 24bit FLAC；QQ 音源部分时段不可用（会尽量维持）｜建议与反馈：https://yy1.zddyr.top/survey.php?k=192ee708d4721bc9077f8f1738296c1b
@@ -5222,7 +5229,7 @@ console.log("全豆要聚合音源 v9.3 已加载");
  * @license      仅供学习交流，请支持正版
  */
 
-const { EVENT_NAMES, request, on, send, env } = globalThis.lx;
+const { EVENT_NAMES, request, on, send, env } = __lxProxy;
 
 // ==================== 用户配置区域 ====================
 const KW_DECRYPT_PROXY = {
@@ -5369,7 +5376,7 @@ function safeParseBody(body) {
     }
     try {
         if (isBuffer(body)) {
-            if (globalThis.lx?.utils?.buffer?.bufToString) body = globalThis.lx.utils.buffer.bufToString(body, 'utf-8');
+            if (__lxProxy?.utils?.buffer?.bufToString) body = __lxProxy.utils.buffer.bufToString(body, 'utf-8');
             else if (typeof Buffer !== 'undefined') body = Buffer.from(body).toString('utf-8');
             else body = String(body);
         }
@@ -5383,9 +5390,9 @@ function safeParseBody(body) {
 
 function safeBase64Encode(str) {
     try {
-        if (globalThis.lx?.utils?.buffer?.from) {
-            const buf = globalThis.lx.utils.buffer.from(str, 'utf-8');
-            return globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+        if (__lxProxy?.utils?.buffer?.from) {
+            const buf = __lxProxy.utils.buffer.from(str, 'utf-8');
+            return __lxProxy.utils.buffer.bufToString(buf, 'base64');
         }
         if (typeof Buffer !== 'undefined') return Buffer.from(str, 'utf-8').toString('base64');
         return btoa(unescape(encodeURIComponent(str)));
@@ -5828,9 +5835,9 @@ on(EVENT_NAMES.request, async ({ action, source, info }) => {
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 6 非常刀 (76) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name 非常刀
  * @description 聚合音源，进群链接 https://t.me/gydjlfk
@@ -5838,7 +5845,7 @@ on(EVENT_NAMES.request, async ({ action, source, info }) => {
  * @author 群主要进去
  */
 
-const { EVENT_NAMES, request, on, send } = globalThis.lx
+const { EVENT_NAMES, request, on, send } = __lxProxy
 
 // ========== API 端点 ==========
 const CHKSZ_API = 'https://api.chksz.top/api'
@@ -6277,9 +6284,9 @@ console.log('[非常刀] v4 已加载 - 网易/QQ/酷我/酷狗/咪咕/汽水 �
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 7 HelloWorld (72) ==========
-    (function(){
+    ;(function(){
 /*!
  * @name 𝖧౿ᥣᥣ𝗈 Ԝ𝗈𝗋ᥣᑯ
  * @author hello world
@@ -6367,9 +6374,9 @@ const CONFIG = {
             if (!token || Date.now() - tokenTs > 5 * 60 * 1000) {
               const payload = { device_id: deviceId, ip: '0.0.0.0', timestamp: Math.floor(Date.now() / 1000), random: Math.random().toString(36).substring(2, 12) };
               try {
-                if (globalThis.lx?.utils?.buffer?.from) {
-                  const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
-                  token = globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+                if (__lxProxy?.utils?.buffer?.from) {
+                  const buf = __lxProxy.utils.buffer.from(JSON.stringify(payload), 'utf-8');
+                  token = __lxProxy.utils.buffer.bufToString(buf, 'base64');
                 } else { token = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); }
               } catch (e) { token = ''; }
               tokenTs = Date.now();
@@ -6422,9 +6429,9 @@ const CONFIG = {
             if (!token || Date.now() - tokenTs > 5 * 60 * 1000) {
               const payload = { device_id: deviceId, ip: '0.0.0.0', timestamp: Math.floor(Date.now() / 1000), random: Math.random().toString(36).substring(2, 12) };
               try {
-                if (globalThis.lx?.utils?.buffer?.from) {
-                  const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
-                  token = globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+                if (__lxProxy?.utils?.buffer?.from) {
+                  const buf = __lxProxy.utils.buffer.from(JSON.stringify(payload), 'utf-8');
+                  token = __lxProxy.utils.buffer.bufToString(buf, 'base64');
                 } else { token = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); }
               } catch (e) { token = ''; }
               tokenTs = Date.now();
@@ -6544,9 +6551,9 @@ wy: {
           if (!token || Date.now() - tokenTs > 5 * 60 * 1000) {
             const payload = { device_id: deviceId, ip: '0.0.0.0', timestamp: Math.floor(Date.now() / 1000), random: Math.random().toString(36).substring(2, 12) };
             try {
-              if (globalThis.lx?.utils?.buffer?.from) {
-                const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
-                token = globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+              if (__lxProxy?.utils?.buffer?.from) {
+                const buf = __lxProxy.utils.buffer.from(JSON.stringify(payload), 'utf-8');
+                token = __lxProxy.utils.buffer.bufToString(buf, 'base64');
               } else { token = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); }
             } catch (e) { token = ''; }
             tokenTs = Date.now();
@@ -6610,9 +6617,9 @@ wy: {
             if (!token || Date.now() - tokenTs > 5 * 60 * 1000) {
               const payload = { device_id: deviceId, ip: '0.0.0.0', timestamp: Math.floor(Date.now() / 1000), random: Math.random().toString(36).substring(2, 12) };
               try {
-                if (globalThis.lx?.utils?.buffer?.from) {
-                  const buf = globalThis.lx.utils.buffer.from(JSON.stringify(payload), 'utf-8');
-                  token = globalThis.lx.utils.buffer.bufToString(buf, 'base64');
+                if (__lxProxy?.utils?.buffer?.from) {
+                  const buf = __lxProxy.utils.buffer.from(JSON.stringify(payload), 'utf-8');
+                  token = __lxProxy.utils.buffer.bufToString(buf, 'base64');
                 } else { token = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); }
               } catch (e) { token = ''; }
               tokenTs = Date.now();
@@ -6633,7 +6640,7 @@ wy: {
     ]
   }
 }
-const { EVENT_NAMES, request, on, send } = globalThis.lx;
+const { EVENT_NAMES, request, on, send } = __lxProxy;
 const cache = Object.create(null);
 const sourceKeys = Object.keys(CONFIG);
 
@@ -6828,9 +6835,9 @@ send(EVENT_NAMES.inited, { openDevTools: false, sources });
     })();
     // ========== END SOURCE ==========
 
-    
+  
     // ========== SOURCE: 8 HYWmusic 公益版 (70) ==========
-    (function(){
+    ;(function(){
 /**
  * @name HYWmusic_公益版
  * @version v1.2.0
@@ -6857,7 +6864,7 @@ send(EVENT_NAMES.inited, { openDevTools: false, sources });
 const DEV_ENABLE = false
 const UPDATE_ENABLE = true
 
-const { EVENT_NAMES, request, on, send, env, version: LX_VERSION } = globalThis.lx
+const { EVENT_NAMES, request, on, send, env, version: LX_VERSION } = __lxProxy
 
 // ====== 每平台独立音质（参考 ikun） ======
 const MUSIC_QUALITY = JSON.parse('{"kw":["128k","320k","flac","flac24bit"],"tx":["128k","320k","flac","flac24bit"],"wy":["128k","320k","flac","flac24bit"],"mg":["128k","320k"],"qs":["128k","320k"],"bili":["128k","320k"],"ytb":["128k"],"xm":["128k","320k"],"kg":["128k","320k","flac","flac24bit"]}')
@@ -7128,36 +7135,75 @@ checkUpdate()
     })();
     // ========== END SOURCE ==========
 
-  } finally {
-    globalThis.lx = realLx
+
+  // 统一请求入口：并发竞速。所有源同时发起，谁先返回有效结果即采用，
+  // 避免串行逐个超时导致单曲解析累积到数十秒。
+  const FIRST_ROUND_TIMEOUT = 6000
+
+  function isValid(result) {
+    return result !== undefined && result !== null && result !== ''
   }
 
-  // 统一请求入口：按评分顺序逐一尝试，首个返回有效结果即采用
-  realLx.on(EVENT_NAMES.request, function (params) {
-    let idx = 0
-    const errors = []
-    function next() {
-      if (idx >= requestHandlers.length) {
-        return Promise.reject(new Error('所有音源均未返回有效结果：' + errors.join(' | ')))
+  function raceHandlers(handlers, params, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      let settled = false
+      const errors = []
+      let pending = handlers.length
+
+      if (pending === 0) {
+        reject(new Error('没有可用的音源处理器'))
+        return
       }
-      const handler = requestHandlers[idx++]
-      let p
-      try {
-        p = handler(params)
-      } catch (err) {
-        errors.push(String((err && err.message) || err))
-        return next()
-      }
-      if (!p || typeof p.then !== 'function') p = Promise.resolve(p)
-      return p.then(function (result) {
-        if (result === undefined || result === null || result === '') return next()
-        return result
-      }).catch(function (err) {
-        errors.push(String((err && err.message) || err))
-        return next()
+
+      const timer = setTimeout(function () {
+        if (!settled) {
+          settled = true
+          reject(new Error('音源竞速超时（' + timeoutMs + 'ms）：' + errors.slice(0, 5).join(' | ')))
+        }
+      }, timeoutMs)
+
+      handlers.forEach(function (handler, i) {
+        let p
+        try {
+          p = handler(params)
+        } catch (err) {
+          errors.push('#' + i + ' ' + String((err && err.message) || err))
+          if (--pending === 0 && !settled) {
+            settled = true
+            clearTimeout(timer)
+            reject(new Error('所有音源均失败：' + errors.slice(0, 5).join(' | ')))
+          }
+          return
+        }
+        if (!p || typeof p.then !== 'function') p = Promise.resolve(p)
+        Promise.resolve(p).then(function (result) {
+          if (!settled && isValid(result)) {
+            settled = true
+            clearTimeout(timer)
+            resolve(result)
+          } else if (--pending === 0 && !settled) {
+            settled = true
+            clearTimeout(timer)
+            reject(new Error('所有音源均未返回有效结果：' + errors.slice(0, 5).join(' | ')))
+          }
+        }).catch(function (err) {
+          errors.push('#' + i + ' ' + String((err && err.message) || err))
+          if (--pending === 0 && !settled) {
+            settled = true
+            clearTimeout(timer)
+            reject(new Error('所有音源均失败：' + errors.slice(0, 5).join(' | ')))
+          }
+        })
       })
+    })
+  }
+
+  realLx.on(EVENT_NAMES.request, function (params) {
+    // 酷我音源常返回广告音频，直接拒绝，避免 11 秒广告台词
+    if (params && params.source === 'kw') {
+      return Promise.reject(new Error('酷我音源已屏蔽'))
     }
-    return next()
+    return raceHandlers(requestHandlers, params, FIRST_ROUND_TIMEOUT)
   })
 
   realLx.send(EVENT_NAMES.inited, {
