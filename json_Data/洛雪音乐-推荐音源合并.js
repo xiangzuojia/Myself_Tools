@@ -1,9 +1,11 @@
 /*!
  * @name 推荐音源聚合包
  * @description 洛雪音乐 A+B 级 8 音源合并，按评分顺序自动回退；已屏蔽酷我平台
- * @version 1.1.0
+ * @version 1.1.1
  * @author WorkBuddy
  * @homepage https://github.com/pdone/lx-music-source
+ * @health_check 2026-12-04 01:12（北京时间）
+ * @status 纳入的 8 个音源今日检测均为「可用」；huibq 由可用转异常（本就未纳入）
  * @tx_cookie null
  * @wy_cookie null
  */
