@@ -1,2 +1,0 @@
-toolkit selftest 2026-12-04
-中文校验行
