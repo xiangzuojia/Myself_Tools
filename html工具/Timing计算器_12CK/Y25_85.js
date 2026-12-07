@@ -34,7 +34,7 @@ Vtotal				   	=2250
 CK Duty(正脉宽)		   	=5.5H
 
 //HSR 144Hz
-Vtotal				   	=1125
+Vtotal				   	=2250
 充电时间(charge time)		=2.3us
 CK Duty(正脉宽)		   	=5.5H
 
