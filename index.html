@@ -88,6 +88,9 @@
   .logo svg{width:24px;height:24px;}
   h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.2px;}
   .sub{margin:2px 0 0;font-size:13px;color:var(--text-2);}
+  .sub-tail{color:var(--text-3);}
+  .sub-tail::before{content:" · ";}
+  #greet{color:var(--text-2);}
 
   /* ✨ 优化后的倒计时组件：轻盈卡片风、横向排版 */
   .countdown {
@@ -161,7 +164,7 @@
     border-radius:14px;text-decoration:none;color:inherit;
     transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease;
   }
-  .card:hover{transform:translateY(-2px);border-color:var(--line-2);box-shadow:var(--shadow);}
+  .card:hover{transform:translateY(-3px) scale(1.008);border-color:var(--line-2);box-shadow:var(--shadow);}
   .card:active{transform:translateY(0);}
 
   .icon{
@@ -229,12 +232,70 @@
     margin-top:34px;padding-top:18px;border-top:1px solid var(--line);
     font-size:12px;color:var(--text-3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
   }
+  /* ===== 打工人状态悬浮窗 ===== */
+  .widget-container{
+    position:fixed;right:26px;bottom:26px;
+    display:flex;align-items:center;gap:11px;
+    padding:11px 16px;
+    background:var(--card);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--shadow);
+    cursor:pointer;user-select:none;z-index:60;
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .widget-container:hover{
+    transform:translateY(-4px);
+    border-color:var(--line-2);
+    box-shadow:0 12px 28px rgba(79,70,229,.18);
+  }
+  .widget-container:active{transform:translateY(-1px) scale(.985);}
+  .widget-icon{font-size:26px;line-height:1;animation:breathe 2.6s ease-in-out infinite;}
+  .widget-text{min-width:0;}
+  .widget-day{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.3;}
+  .widget-mood{
+    font-size:11.5px;color:var(--text-2);margin-top:2px;
+    line-height:1.35;max-width:190px;
+  }
+
+  @keyframes breathe{
+    0%,100%{transform:scale(1);}
+    50%{transform:scale(1.12);}
+  }
+  @keyframes shake{
+    0%,100%{transform:rotate(0);}
+    25%{transform:rotate(-9deg);}
+    75%{transform:rotate(9deg);}
+  }
+  @keyframes jump{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(-8px);}
+  }
+  @keyframes pop{
+    0%{transform:scale(1);}
+    40%{transform:scale(.94);}
+    100%{transform:scale(1);}
+  }
+  .anim-shake{animation:shake .6s ease-in-out infinite !important;}
+  .anim-jump{animation:jump .9s ease-in-out infinite !important;}
+  .widget-container.pop{animation:pop .32s ease;}
+
+  @media (prefers-reduced-motion: reduce){
+    .widget-icon,.anim-shake,.anim-jump{animation:none !important;}
+    .widget-container.pop{animation:none;}
+  }
+
   @media (max-width:520px){
     .wrap{padding:32px 16px 48px;}
     .grid{grid-template-columns:1fr;}
     .header-top{justify-content:center;text-align:center;}
     .brand{flex-direction:column;text-align:center;}
     .countdown{width:100%; justify-content:center; margin-top:10px;}
+    .widget-container{right:12px;bottom:12px;padding:8px 12px;gap:7px;border-radius:12px;}
+    .widget-icon{font-size:20px;}
+    .widget-day{font-size:12px;}
+    .widget-mood{display:none;}   /* 手机上只留表情+星期，避免挡住卡片 */
+    .sub-tail{display:block;}     /* 窄屏把原文案换到第二行 */
+    .sub-tail::before{content:none;}
   }
 </style>
 </head>
@@ -251,7 +312,7 @@
         </div>
         <div>
           <h1>Myself_Tools</h1>
-          <p class="sub">个人使用的工具和源文件 · 全部在浏览器本地运行</p>
+          <p class="sub"><span id="greet">☀️ 你好</span><span class="sub-tail">个人使用的工具和源文件 · 全部在浏览器本地运行</span></p>
         </div>
       </div>
 
@@ -294,6 +355,15 @@
     <span>纯静态页面 · 无后端 · 数据只存在你的浏览器里</span>
     <span>xiangzuojia</span>
   </footer>
+</div>
+
+<!-- 打工人状态悬浮窗 -->
+<div id="work-status-widget" class="widget-container" role="status" title="点我一下试试">
+  <div class="widget-icon" id="widget-emoji" aria-hidden="true">💻</div>
+  <div class="widget-text">
+    <div class="widget-day" id="widget-day">星期一</div>
+    <div class="widget-mood" id="widget-mood">加载中…</div>
+  </div>
 </div>
 
 <script>
@@ -496,6 +566,96 @@ document.addEventListener("keydown", e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (e.key === "/" && !typing){ e.preventDefault(); input.focus(); }
 });
+</script>
+
+<script>
+/* ============================================================
+   3. 打工人精神状态悬浮窗：按星期切换表情与文案
+   ============================================================ */
+(function(){
+  const widget  = document.getElementById("work-status-widget");
+  if (!widget) return;
+
+  const emojiEl = document.getElementById("widget-emoji");
+  const dayEl   = document.getElementById("widget-day");
+  const moodEl  = document.getElementById("widget-mood");
+
+  // 0 = 周日, 1 = 周一 … 6 = 周六
+  const STATES = {
+    0: { day:"星期日", emoji:"🎮", mood:"周末余额不足，抓紧时间玩", anim:"" },
+    1: { day:"星期一", emoji:"😭", mood:"不想上班，灵魂出窍…", anim:"anim-shake" },
+    2: { day:"星期二", emoji:"😪", mood:"困得睁不开眼，靠咖啡续命", anim:"" },
+    3: { day:"星期三", emoji:"🥱", mood:"熬过今天就是胜利的一半", anim:"" },
+    4: { day:"星期四", emoji:"😵‍💫", mood:"身心俱疲，随时准备躺平", anim:"anim-shake" },
+    5: { day:"星期五", emoji:"🥳", mood:"马上就要周末啦！冲鸭！", anim:"anim-jump" },
+    6: { day:"星期六", emoji:"😴", mood:"睡到自然醒，勿扰", anim:"" }
+  };
+
+  const CLICKS = [
+    "别戳了，在干活呢！",
+    "摸鱼中，请勿打扰…",
+    "今天也要元气满满哦！",
+    "我想下班！！！",
+    "代码跑通了！耶！"
+  ];
+
+  let curDay = new Date().getDay();
+  let resetTimer = null;
+  let popTimer = null;
+
+  function apply(day){
+    const s = STATES[day] || STATES[0];
+    emojiEl.textContent = s.emoji;
+    dayEl.textContent   = s.day;
+    moodEl.textContent  = s.mood;
+    emojiEl.classList.remove("anim-shake", "anim-jump");
+    if (s.anim) emojiEl.classList.add(s.anim);
+  }
+
+  apply(curDay);
+
+  widget.addEventListener("click", () => {
+    moodEl.textContent = CLICKS[Math.floor(Math.random() * CLICKS.length)];
+
+    widget.classList.remove("pop");
+    void widget.offsetWidth;          // 强制重排，让动画能重复触发
+    widget.classList.add("pop");
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => widget.classList.remove("pop"), 400);
+
+    // 5 秒后回到当天的状态，避免一直停在随机文案
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => apply(curDay), 5000);
+  });
+
+  // 页面长时间开着跨天时，自动切到新的一天
+  setInterval(() => {
+    const d = new Date().getDay();
+    if (d !== curDay){ curDay = d; apply(d); }
+  }, 5 * 60 * 1000);
+})();
+</script>
+
+<script>
+/* ============================================================
+   4. 按时段变化的问候语
+   ============================================================ */
+(function(){
+  const el = document.getElementById("greet");
+  if (!el) return;
+
+  function greetText(){
+    const h = new Date().getHours();
+    if (h >= 8  && h < 12) return "☀️ 早上好，今天也要高效摸鱼哦！";
+    if (h >= 12 && h < 14) return "🍱 中午好，吃饱了才有力气敲代码。";
+    if (h >= 14 && h < 18) return "☕ 下午好，来杯咖啡提提神吧。";
+    if (h >= 18 && h < 24) return "🌙 晚上好，注意护肝，早点下班。";
+    return "🦉 凌晨了还在卷？快去睡觉！";
+  }
+
+  el.textContent = greetText();
+  setInterval(() => { el.textContent = greetText(); }, 10 * 60 * 1000);
+})();
 </script>
 </body>
 </html>
