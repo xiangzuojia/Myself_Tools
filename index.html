@@ -191,42 +191,22 @@
   }
   .card:hover .arrow{opacity:1;transform:translateX(0);}
 
-  .card.add{
-    width:100%;font-family:inherit;text-align:left;cursor:pointer;
-    background:transparent;border:1px dashed var(--line-2);box-shadow:none;
-  }
-  .card.add .icon{background:transparent;border:1px dashed var(--line-2);color:var(--text-3);}
-  .card.add .body h2{color:var(--text-2);font-weight:500;}
-  .card.add:hover{border-color:var(--accent);}
-  .card.add:hover .icon{color:var(--accent);border-color:var(--accent);}
-
   .empty{margin:28px 0;font-size:13px;color:var(--text-3);text-align:center;}
 
-  details.howto{
-    margin-top:26px;padding:0 18px;background:var(--card);
-    border:1px solid var(--line);border-radius:14px;
+  /* 分组区域 */
+  .section{margin-top:30px;}
+  .section:first-child{margin-top:4px;}
+  .section-head{
+    display:flex;align-items:center;gap:8px;
+    margin:0 2px 13px;font-size:13px;font-weight:600;color:var(--text-2);
   }
-  details.howto[open]{padding-bottom:18px;}
-  summary{
-    padding:14px 0;font-size:13px;font-weight:500;cursor:pointer;
-    list-style:none;display:flex;align-items:center;gap:8px;color:var(--text-2);
+  .section-head .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--accent);flex:none;
   }
-  summary::-webkit-details-marker{display:none;}
-  summary::before{
-    content:"";width:6px;height:6px;border-right:1.5px solid currentColor;
-    border-bottom:1.5px solid currentColor;transform:rotate(-45deg);
-    transition:transform .15s;margin-left:2px;flex:none;
-  }
-  details.howto[open] summary::before{transform:rotate(45deg);}
-  details.howto ol{margin:2px 0 12px;padding-left:20px;font-size:13px;color:var(--text-2);}
-  details.howto li{margin-bottom:6px;}
-  details.howto pre{
-    margin:0;padding:12px 14px;overflow-x:auto;
-    background:var(--chip);border-radius:10px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-    font-size:12px;line-height:1.7;color:var(--text);
-  }
-  details.howto .note{margin:12px 0 0;font-size:12px;color:var(--text-3);}
+  .section-head .line{flex:1;height:1px;background:var(--line);margin-left:4px;}
+  .section-head .hint{font-size:11.5px;font-weight:400;color:var(--text-3);}
+  .section.private .section-head .dot{background:#f59e0b;}
 
   footer{
     margin-top:34px;padding-top:18px;border-top:1px solid var(--line);
@@ -336,20 +316,9 @@
     <a href="https://github.com/xiangzuojia/Myself_Tools" target="_blank" rel="noopener">GitHub 仓库 →</a>
   </div>
 
-  <main id="grid" class="grid"></main>
+  <!-- 只展示工具入口。维护说明写在脚本区 TOOLS 上方的注释里，不在页面呈现 -->
+  <div id="sections"></div>
   <p id="empty" class="empty" hidden>没有匹配的工具，换个关键词试试。</p>
-
-  <details class="howto" id="howto">
-    <summary>如何添加新工具</summary>
-    <ol>
-      <li>所有工具都放进仓库的 <code>html工具/</code> 文件夹（<code>index.html</code> 自己留在根目录）。</li>
-      <li>单文件工具直接传成 <code>html工具/xxx.html</code>；带 js / css / 图片的，在 <code>html工具/</code> 里再建子文件夹，主文件命名为 <code>index.html</code>。</li>
-      <li>打开本文件，在底部 <code>html工具</code> 清单里加一行，<code>href</code> 写相对 <code>html工具/</code> 的路径。</li>
-      <li>提交后等 Actions 跑完（约 40 秒），浏览器按 Ctrl+F5 强刷。</li>
-    </ol>
-    <pre>{ title: "图片压缩", desc: "纯浏览器内压缩，不上传服务器", href: "compress/", tag: "小工具", icon: "image" },</pre>
-    <p class="note">上面这行对应 <code>html工具/compress/index.html</code>，网址是 <code>…/Myself_Tools/html工具/compress/</code>。目录只在脚本顶部 <code>TOOLS_BASE</code> 定义一次，整体搬家改那一行就行。icon 可选：file / tool / image / text / chart / link。</p>
-  </details>
 
   <footer>
     <span>纯静态页面 · 无后端 · 数据只存在你的浏览器里</span>
@@ -445,6 +414,14 @@ setInterval(updateCountdownAuto, 1000 * 60 * 60);
    ============================================================ */
 const TOOLS_BASE = "html工具/";
 
+/* 维护说明（不在页面上显示）：
+   1. 所有工具放在仓库的 html工具/ 目录，本文件留在根目录。
+   2. 单文件工具写成 html工具/xxx.html；带 css/js/图片的多文件工具在 html工具/ 下建子目录，主文件命名为 index.html，href 写成 xxx/。
+   3. 在下面 TOOLS 数组里加一条：title 标题、desc 简短描述、href 相对 html工具/ 的路径、tag 分类、icon（file/tool/image/text/chart/link）。
+   4. group 可选：填 "private" 归入私用区域；不填默认公用区域。
+   5. 描述里不要用双引号、反斜杠或换行，否则 Add-Tool.ps1 解析会出错。
+   6. 提交后等 Actions 跑完约 40 秒，浏览器 Ctrl+F5 强刷即可看到更新。
+*/
 const TOOLS = [
   {
     title: "SP文件批量生成工具",
@@ -486,7 +463,16 @@ const TOOLS = [
     desc: "拖动分区并自动吸附对齐，一键导出 3840×2160 分区壁纸",
     href: "桌面背景分区工具.html",
     tag: "图像工具",
-    icon: "image"
+    icon: "image",
+    group: "private"
+  },
+  {
+    title: "蒸蛋预定时间计算器",
+    desc: "按预约用餐时间倒推开始蒸蛋的时刻，并计算等待与保温时长",
+    href: "蒸蛋.html",
+    tag: "私用区域",
+    icon: "tool",
+    group: "private"
   }
 ];
 
@@ -513,7 +499,7 @@ function resolveHref(h){
   return TOOLS_BASE + h.replace(/^\.?\//, "");
 }
 
-const grid = document.getElementById("grid");
+const sectionsEl = document.getElementById("sections");
 const emptyTip = document.getElementById("empty");
 const countEl = document.getElementById("count");
 const input = document.getElementById("q");
@@ -530,10 +516,10 @@ function cardHTML(t){
     + '</a>';
 }
 
-const addHTML = '<button class="card add" type="button" id="addBtn">'
-  + '<div class="icon" aria-hidden="true">' + svgWrap(ICONS.plus) + '</div>'
-  + '<div class="body"><h2>添加新工具</h2><p>看三行说明就知道怎么加</p></div>'
-  + '</button>';
+const GROUPS = [
+  { key: "public",  label: "公用区域", hint: "日常通用工具" },
+  { key: "private", label: "私用区域", hint: "个人专用工具" }
+];
 
 function render(keyword){
   const kw = (keyword || "").trim().toLowerCase();
@@ -541,18 +527,26 @@ function render(keyword){
     !kw || (t.title + " " + t.desc + " " + (t.tag || "")).toLowerCase().includes(kw)
   );
 
-  grid.innerHTML = list.map(cardHTML).join("") + (kw ? "" : addHTML);
-  emptyTip.hidden = list.length > 0;
-  countEl.textContent = kw
-    ? "找到 " + list.length + " / " + TOOLS.length + " 个工具"
-    : "共 " + TOOLS.length + " 个工具";
+  const blocks = GROUPS.map(g => {
+    const items = list.filter(t => (t.group || "public") === g.key);
+    if (!items.length) return "";
+    return '<section class="section ' + g.key + '">'
+      + '<h2 class="section-head"><span class="dot"></span>' + esc(g.label)
+      + '<span class="hint">' + esc(g.hint) + '</span><span class="line"></span></h2>'
+      + '<div class="grid">' + items.map(cardHTML).join("") + '</div>'
+      + '</section>';
+  }).filter(Boolean).join("");
 
-  const btn = document.getElementById("addBtn");
-  if (btn) btn.addEventListener("click", () => {
-    const d = document.getElementById("howto");
-    d.open = true;
-    d.scrollIntoView({ behavior: "smooth", block: "center" });
-  });
+  sectionsEl.innerHTML = blocks;
+  emptyTip.hidden = list.length > 0;
+
+  if (kw){
+    countEl.textContent = "找到 " + list.length + " / " + TOOLS.length + " 个工具";
+  } else {
+    const pub = TOOLS.filter(t => (t.group || "public") === "public").length;
+    const pri = TOOLS.length - pub;
+    countEl.textContent = "共 " + TOOLS.length + " 个工具 · 公用 " + pub + " / 私用 " + pri;
+  }
 }
 
 render("");

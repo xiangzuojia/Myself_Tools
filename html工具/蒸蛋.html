@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🥚 蒸蛋倒计时计算器</title>
+<style>
+  :root{
+    --bg:#0d1014; --card:#161a21; --border:#262d38;
+    --text:#e6e9ef; --muted:#8b95a5; --accent:#ffb347;
+  }
+  html{ color-scheme: dark; }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(1000px 500px at 50% -10%, #1a2130 0%, var(--bg) 60%);
+    color:var(--text); min-height:100vh; padding:24px 16px 56px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{ width:100%; max-width:440px; margin:0 auto; }
+  header{ text-align:center; margin-bottom:20px; }
+  header h1{ font-size:21px; margin:0 0 6px; font-weight:700; letter-spacing:.3px; }
+  header p{ margin:0; font-size:12.5px; color:var(--muted); }
+
+  .card{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:16px; margin-bottom:14px;
+  }
+  .field{ margin-bottom:12px; }
+  .field:last-child{ margin-bottom:0; }
+  label{ display:block; font-size:12px; color:var(--muted); margin-bottom:6px; letter-spacing:.3px; }
+
+  input[type="datetime-local"], input[type="time"], input[type="number"]{
+    width:100%; background:#0e1218; border:1px solid #2a323d;
+    border-radius:10px; color:var(--text); padding:10px 12px;
+    font-size:15px; font-family:inherit; outline:none; transition:border-color .15s;
+  }
+  input:focus{ border-color:var(--accent); }
+
+  .input-row{ display:flex; gap:8px; }
+  .input-row input{ flex:1; }
+  .btn-now{
+    background:#232a35; border:1px solid #2f3745; color:var(--text);
+    border-radius:10px; padding:0 14px; font-size:13px; cursor:pointer;
+    white-space:nowrap; font-family:inherit; transition:background .15s;
+  }
+  .btn-now:hover{ background:#2b3340; }
+  .btn-now:active{ transform:scale(.97); }
+
+  .row{ display:flex; gap:10px; }
+  .row .field{ flex:1; }
+
+  details{ margin-top:14px; border-top:1px dashed var(--border); padding-top:12px; }
+  summary{ font-size:12.5px; color:var(--muted); cursor:pointer; list-style:none; user-select:none; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:'⚙ '; }
+  details[open] summary{ margin-bottom:12px; color:#a7b2c2; }
+
+  .result{ background:linear-gradient(160deg,#1b2029,#141820); border-color:#2a3140; }
+  .rec-head{ display:flex; justify-content:space-between; align-items:center; }
+  .rec-label{ font-size:11.5px; color:var(--muted); letter-spacing:.8px; }
+  .badge{ font-size:11.5px; padding:3px 9px; border-radius:20px; border:1px solid transparent; font-weight:500; }
+  .badge.perfect{ background:#173a29; color:#6ee7a0; border-color:#24573f; }
+  .badge.ok{ background:#3a3320; color:#f0c674; border-color:#574a2c; }
+  .badge.early{ background:#3a2a1a; color:#f0a674; border-color:#573f2c; }
+  .badge.late{ background:#3a1f1f; color:#f08080; border-color:#572c2c; }
+
+  .rec-value{
+    font-size:38px; font-weight:800; color:var(--accent);
+    letter-spacing:-1px; line-height:1.1; margin:8px 0 14px;
+    font-variant-numeric:tabular-nums;
+  }
+  .timeline{ background:#0f1319; border:1px solid var(--border); border-radius:12px; padding:10px 14px; }
+  .tl-row{ display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:14px; }
+  .tl-row + .tl-row{ border-top:1px dashed #222831; }
+  .tl-k{ color:var(--muted); font-size:12.5px; }
+  .tl-v{ font-variant-numeric:tabular-nums; font-weight:600; }
+  .tl-v em{ font-style:normal; font-size:11px; color:var(--muted); font-weight:400; margin-left:4px; }
+
+  .rec-note{ margin-top:12px; font-size:13px; color:#b9c2cf; }
+  .rec-sub{ margin-top:3px; font-size:11.5px; color:var(--muted); }
+
+  .sec-title{ font-size:11.5px; color:var(--muted); letter-spacing:.8px; margin-bottom:10px; }
+  .opt{ display:flex; align-items:center; gap:10px; padding:9px 0; font-size:14px; border-bottom:1px dashed #222831; }
+  .opt:last-child{ border-bottom:none; padding-bottom:0; }
+  .opt:first-child{ padding-top:0; }
+  .opt-dur{ flex:1; font-weight:600; font-variant-numeric:tabular-nums; }
+  .opt-time{ color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .opt-tag{ font-size:11px; padding:2px 8px; border-radius:20px; font-weight:500; }
+  .opt-tag.perfect{ background:#173a29; color:#6ee7a0; }
+  .opt-tag.ok{ background:#3a3320; color:#f0c674; }
+  .opt-tag.early{ background:#3a2a1a; color:#f0a674; }
+  .opt-tag.late{ background:#3a1f1f; color:#f08080; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🥚 蒸蛋倒计时</h1>
+    <p>算好倒计时，早上起来蛋刚好熟</p>
+  </header>
+
+  <section class="card">
+    <div class="field">
+      <label>设定时间（按下开关的时刻）</label>
+      <div class="input-row">
+        <input type="datetime-local" id="startTime">
+        <button class="btn-now" id="nowBtn">现在</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>起床时间</label>
+        <input type="time" id="wakeTime" value="07:20">
+      </div>
+      <div class="field">
+        <label>出门时间</label>
+        <input type="time" id="leaveTime" value="07:30">
+      </div>
+    </div>
+    <details>
+      <summary>高级设置</summary>
+      <div class="row">
+        <div class="field">
+          <label>蒸蛋耗时（分钟）</label>
+          <input type="number" id="cookMin" value="18" min="1" step="1">
+        </div>
+        <div class="field">
+          <label>倒计时单位（分钟）</label>
+          <input type="number" id="unitMin" value="30" min="1" step="1">
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="card result" id="result"></section>
+  <section class="card" id="options"></section>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const startInput = $('#startTime');
+  const wakeInput  = $('#wakeTime');
+  const leaveInput = $('#leaveTime');
+  const cookInput  = $('#cookMin');
+  const unitInput  = $('#unitMin');
+  const resultEl   = $('#result');
+  const optionsEl  = $('#options');
+
+  const STATUS = {
+    perfect: { cls:'perfect', long:'✅ 完美', short:'完美' },
+    ok:      { cls:'ok',      long:'🟡 可接受', short:'可接受' },
+    early:   { cls:'early',   long:'🟠 偏早', short:'偏早' },
+    late:    { cls:'late',    long:'🔴 偏晚', short:'偏晚' },
+  };
+
+  const pad2 = n => String(n).padStart(2,'0');
+  const fmtTime = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+
+  function fmtDuration(mins){
+    const h = Math.floor(mins / 60), m = mins % 60;
+    if (h && m) return `${h} 小时 ${m} 分`;
+    if (h) return `${h} 小时`;
+    return `${m} 分钟`;
+  }
+
+  function dayLabel(d, ref){
+    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const b = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    const diff = Math.round((a - b) / 86400000);
+    if (diff === 0) return '';
+    if (diff === 1) return '次日';
+    if (diff === -1) return '昨天';
+    return diff > 0 ? `${diff} 天后` : `${-diff} 天前`;
+  }
+
+  function toLocalInput(d){
+    return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function parseLocal(s){
+    const [date, time] = s.split('T');
+    const [y, m, d] = date.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    return new Date(y, m - 1, d, hh, mm, 0, 0);
+  }
+
+  function timeWithDay(d, ref){
+    const dl = dayLabel(d, ref);
+    return fmtTime(d) + (dl ? ` <em>${dl}</em>` : '');
+  }
+
+  function compute(){
+    if (!startInput.value) return;
+    const S = parseLocal(startInput.value);
+    if (isNaN(S.getTime())) return;
+
+    const [wh, wm] = wakeInput.value.split(':').map(Number);
+    const [lh, lm] = leaveInput.value.split(':').map(Number);
+    const cook = Math.max(1, parseInt(cookInput.value) || 18);
+    const unit = Math.max(1, parseInt(unitInput.value) || 30);
+
+    // 起床时刻：设定时间当天的起床时间，若已过则算次日
+    let wake = new Date(S.getFullYear(), S.getMonth(), S.getDate(), wh, wm, 0, 0);
+    if (wake.getTime() <= S.getTime()) wake = new Date(wake.getTime() + 86400000);
+
+    // 出门时刻：起床当天，若早于起床则算次日
+    let leave = new Date(wake.getFullYear(), wake.getMonth(), wake.getDate(), lh, lm, 0, 0);
+    if (leave.getTime() < wake.getTime()) leave = new Date(leave.getTime() + 86400000);
+
+    // 枚举范围：覆盖到起床后 24 小时
+    const maxMs = wake.getTime() + 24 * 3600000 - S.getTime();
+    const maxK = Math.max(1, Math.floor(maxMs / (unit * 60000)));
+
+    const cands = [];
+    for (let k = 1; k <= maxK; k++){
+      const L = k * unit;
+      const cookStart = new Date(S.getTime() + L * 60000);
+      const done = new Date(cookStart.getTime() + cook * 60000);
+
+      let status, penalty, note;
+      if (done.getTime() >= wake.getTime() && done.getTime() <= leave.getTime()){
+        status = 'perfect';
+        penalty = (done.getTime() - wake.getTime()) / 60000 * 0.5;
+        note = '正好在早餐窗口内，热乎的';
+      } else if (done.getTime() < wake.getTime()){
+        const d = (wake.getTime() - done.getTime()) / 60000;
+        status = d <= 10 ? 'ok' : 'early';
+        penalty = d + 100;
+        note = `比起床早 ${Math.round(d)} 分钟` + (d <= 10 ? '，还是热的' : '，蛋会凉');
+      } else {
+        const d = (done.getTime() - leave.getTime()) / 60000;
+        status = d <= 10 ? 'ok' : 'late';
+        penalty = d + 100;
+        note = `比出门晚 ${Math.round(d)} 分钟` + (d <= 10 ? '，有点赶' : '，来不及了');
+      }
+      cands.push({ k, L, cookStart, done, status, penalty, note });
+    }
+
+    cands.sort((a, b) => a.penalty - b.penalty);
+    render(S, cands, cook);
+  }
+
+  function render(S, cands, cook){
+    if (!cands.length){
+      resultEl.innerHTML = '<div class="rec-label">没有可行方案</div>';
+      optionsEl.innerHTML = '';
+      optionsEl.style.display = 'none';
+      return;
+    }
+    const b = cands[0];
+    const st = STATUS[b.status];
+    resultEl.innerHTML = `
+      <div class="rec-head">
+        <span class="rec-label">推荐倒计时</span>
+        <span class="badge ${st.cls}">${st.long}</span>
+      </div>
+      <div class="rec-value">${fmtDuration(b.L)}</div>
+      <div class="timeline">
+        <div class="tl-row">
+          <span class="tl-k">按下开关</span>
+          <span class="tl-v">${timeWithDay(S, S)}</span>
+        </div>
+        <div class="tl-row">
+          <span class="tl-k">倒计时结束 · 开始蒸</span>
+          <span class="tl-v">${timeWithDay(b.cookStart, S)}</span>
+        </div>
+        <div class="tl-row">
+          <span class="tl-k">鸡蛋完成</span>
+          <span class="tl-v">${timeWithDay(b.done, S)}</span>
+        </div>
+      </div>
+      <div class="rec-note">${b.note}</div>
+      <div class="rec-sub">起床 ${wakeInput.value} · 出门 ${leaveInput.value} · 共蒸 ${cook} 分钟</div>
+    `;
+
+    const others = cands.slice(1, 6);
+    if (!others.length){
+      optionsEl.innerHTML = '';
+      optionsEl.style.display = 'none';
+      return;
+    }
+    optionsEl.style.display = '';
+    optionsEl.innerHTML = `
+      <div class="sec-title">其他方案</div>
+      ${others.map(c => {
+        const s = STATUS[c.status];
+        return `<div class="opt">
+          <span class="opt-dur">${fmtDuration(c.L)}</span>
+          <span class="opt-time">${fmtTime(c.done)}</span>
+          <span class="opt-tag ${s.cls}">${s.short}</span>
+        </div>`;
+      }).join('')}
+    `;
+  }
+
+  // 初始化：设定时间默认当前时刻
+  startInput.value = toLocalInput(new Date());
+
+  $('#nowBtn').addEventListener('click', () => {
+    startInput.value = toLocalInput(new Date());
+    compute();
+  });
+
+  [startInput, wakeInput, leaveInput, cookInput, unitInput].forEach(el => {
+    el.addEventListener('input', compute);
+    el.addEventListener('change', compute);
+  });
+
+  compute();
+})();
+</script>
+</body>
+</html>
